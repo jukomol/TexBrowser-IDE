@@ -33,6 +33,11 @@ const step = async (name, fn) => {
   } catch (e) {
     failed++;
     console.log(`✖ ${name}: ${e.message}`);
+    const state = await page.evaluate(() => {
+      const s = window.__TEXBROWSER__?.store.getState();
+      return s && { project: s.project?.name, compile: s.compile.status, error: s.compile.error, engine: s.engine.state };
+    }).catch(() => null);
+    console.log(`   state: ${JSON.stringify(state)}`);
     await page.screenshot({ path: `${OUT}/fail-${name.replace(/\W+/g, '_')}.png` });
   }
 };
@@ -281,11 +286,35 @@ await step('MDPI journal template compiles with its class, logos and APA referen
   await page.screenshot({ path: `${OUT}/09-mdpi.png` });
 });
 
+await step('folders start closed and open only when clicked', async () => {
+  const showPanel = (sidebar) => page.evaluate((v) => window.__TEXBROWSER__.store.setState({ sidebar: v }), sidebar);
+  await showPanel('files');
+  const tree = page.getByRole('tree');
+  const clsVisible = () => tree.getByText('mdpi.cls', { exact: true }).count();
+  await tree.getByText('Definitions', { exact: true }).waitFor();
+  assert((await clsVisible()) === 0, 'Definitions/ opened by itself in a new project');
+  await tree.getByText('Definitions', { exact: true }).click();
+  await tree.getByText('mdpi.cls', { exact: true }).waitFor({ timeout: 3000 });
+  // A folder the user opened stays open while they look at another sidebar panel.
+  await showPanel('outline');
+  await showPanel('files');
+  await tree.getByText('mdpi.cls', { exact: true }).waitFor({ timeout: 3000 });
+  // Reopening the project (as after a reload) starts closed again.
+  const id = (await S()).projectId;
+  const other = await page.evaluate(() => window.__TEXBROWSER__.store.getState().projects?.find?.((p) => p.name !== 'MDPI test')?.id);
+  if (other) await page.evaluate((x) => window.__TEXBROWSER__.actions.openProject(x), other);
+  await page.evaluate((x) => window.__TEXBROWSER__.actions.openProject(x), id);
+  await page.waitForFunction((x) => window.__TEXBROWSER__.store.getState().project?.id === x, id);
+  await tree.getByText('Definitions', { exact: true }).waitFor();
+  assert((await clsVisible()) === 0, 'Definitions/ opened by itself after reopening the project');
+});
+
 await step('EPS figures are converted with Ghostscript and compile', async () => {
-  let t = await lastCompiledAt();
   await page.evaluate(() => window.__TEXBROWSER__.actions.createProject('EPS test', 'blank'));
-  await waitCompiled(t);
-  t = await lastCompiledAt();
+  // Auto-compile is off in this suite: whether opening compiled or not, compile explicitly
+  // once nothing is running.
+  await page.waitForFunction(() => window.__TEXBROWSER__.store.getState().compile.status !== 'running');
+  const t = await lastCompiledAt();
   await page.evaluate(() => {
     const ws = window.__TEXBROWSER__.actions.workspace();
     const eps = '%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 120 60\nnewpath 0 0 moveto 120 60 lineto 4 setlinewidth stroke\nshowpage\n';

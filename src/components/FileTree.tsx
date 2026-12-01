@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { clsx } from 'clsx';
 import { ChevronRight, FilePlus2, FolderPlus, Upload, FolderUp, Star, Pencil, Trash2, Download, FileInput, Play } from 'lucide-react';
-import { useStore } from '../state/store';
+import { getState, setState, useStore } from '../state/store';
 import {
   confirmDelete, openFile, promptNewFile, promptNewFolder, promptRename, setMainFile, uploadFiles, workspace,
 } from '../state/actions';
@@ -50,7 +50,18 @@ export function FileTree() {
   const treeVersion = useStore((s) => s.treeVersion);
   const activePath = useStore((s) => s.activePath);
   const mainFile = useStore((s) => s.project?.mainFile);
-  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const projectId = useStore((s) => s.project?.id);
+  // Folders start closed and open only when clicked; a project switch or reload starts closed again.
+  const treeExpanded = useStore((s) => s.treeExpanded);
+  const expanded = useMemo(
+    () => new Set(treeExpanded && treeExpanded.projectId === projectId ? treeExpanded.paths : []),
+    [treeExpanded, projectId],
+  );
+  const setExpanded = (update: (s: Set<string>) => Set<string>) => {
+    const cur = getState().treeExpanded;
+    const base = new Set(cur && cur.projectId === projectId ? cur.paths : []);
+    if (projectId) setState({ treeExpanded: { projectId, paths: [...update(base)] } });
+  };
   const [dropTarget, setDropTarget] = useState<string | null>(null);
   // A drag that ends anywhere (dropped, cancelled, left the window) clears the highlight.
   const fileDrag = useFileDragActive();
@@ -66,7 +77,7 @@ export function FileTree() {
   }, [treeVersion]);
 
   const toggle = (p: string) =>
-    setCollapsed((s) => {
+    setExpanded((s) => {
       const n = new Set(s);
       if (n.has(p)) n.delete(p);
       else n.add(p);
@@ -137,7 +148,7 @@ export function FileTree() {
   const render = (nodes: TreeNode[], depth: number) =>
     nodes.map((n) => {
       if (n.folder) {
-        const open = !collapsed.has(n.path);
+        const open = expanded.has(n.path);
         return (
           <div key={n.path} {...dropProps(n.path)} className={clsx(dropTarget === n.path && 'rounded bg-accent/10 outline outline-1 outline-accent/50')}>
             <button

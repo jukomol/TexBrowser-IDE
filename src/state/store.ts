@@ -77,6 +77,12 @@ export interface AppState {
   toasts: Toast[];
   /** Ask the editor to reveal a location. */
   reveal: { path: string; line: number; column?: number; nonce: number } | null;
+  /**
+   * Folders the user opened in the file tree, for one project. Kept here (not in the
+   * tree component) so they survive switching sidebar panels; a project switch or a
+   * reload starts with every folder closed.
+   */
+  treeExpanded: { projectId: string; paths: string[] } | null;
   /** Ask the PDF viewer to scroll to/highlight rectangles (SyncTeX forward search). */
   pdfTarget: { rects: SyncRect[]; nonce: number } | null;
   cursor: { line: number; column: number } | null;
@@ -123,12 +129,23 @@ export const useStore = create<AppState>(() => ({
   dialog: null,
   toasts: [],
   reveal: null,
+  treeExpanded: null,
   pdfTarget: null,
   cursor: null,
   booting: true,
 }));
 
 export const getState = useStore.getState;
+
+/** Open the folders leading to `path` in the file tree (for something the user just created there). */
+export function expandTreeTo(path: string) {
+  const { project, treeExpanded } = getState();
+  if (!project) return;
+  const paths = new Set(treeExpanded?.projectId === project.id ? treeExpanded.paths : []);
+  const parts = path.split('/');
+  for (let i = 1; i < parts.length; i++) paths.add(parts.slice(0, i).join('/'));
+  useStore.setState({ treeExpanded: { projectId: project.id, paths: [...paths] } });
+}
 export const setState = useStore.setState;
 
 export function updateSettings(patch: Partial<Settings>) {
