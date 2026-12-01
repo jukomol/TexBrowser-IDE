@@ -16,6 +16,7 @@
  */
 import { BusyTexHost, PROJECT_ROOT, SHELF_ROOT } from './busytex-host';
 import type { EngineDataPackage, EngineManifest } from './manifest';
+import { EPS_GRAPHICS_CFG, epsOutputPath, epsToPdf } from './eps';
 import { findMissing } from './missing';
 import { scanSources } from './scan';
 import type { PackageShelf } from './shelf';
@@ -25,6 +26,9 @@ export interface CompilerEvents {
   progress(p: Progress): void;
   stdout(line: string): void;
 }
+
+/** The engine's own graphics.cfg (wrapped by the one prepareEps writes). */
+const SYSTEM_GRAPHICS_CFG = '/texlive/texmf-dist/tex/latex/graphics-cfg/graphics.cfg';
 
 /** FNV-1a fingerprint of file contents, used to sync only changed files. */
 function fingerprint(data: string | Uint8Array): string {
@@ -144,6 +148,55 @@ export class TexCompiler {
     }
   }
 
+  /** EPS → PDF conversions, by content fingerprint (they survive clean compiles). */
+  private epsConverted = new Map<string, Uint8Array>();
+  /** Files written by prepareEps in the last compile, removed before the next one. */
+  private epsWritten: string[] = [];
+
+  /**
+   * Convert the project's EPS files with Ghostscript and let graphicx find the
+   * results (see ./eps). Returns warnings for files that could not be converted.
+   */
+  private async prepareEps(req: CompileRequest, cwd: string): Promise<string[]> {
+    const host = this.host;
+    for (const p of this.epsWritten) host.unlink(p);
+    this.epsWritten = [];
+    const paths = new Set(req.files.map((f) => f.path.replace(/^\/+/, '')));
+    const eps = req.files.filter((f) => /\.eps$/i.test(f.path) && !paths.has(epsOutputPath(f.path.replace(/^\/+/, ''))));
+    if (!eps.length) return [];
+
+    const warnings: string[] = [];
+    for (const f of eps) {
+      const path = f.path.replace(/^\/+/, '');
+      if (!path || path.includes('..')) continue;
+      const data = typeof f.data === 'string' ? new TextEncoder().encode(f.data) : f.data;
+      const key = fingerprint(data);
+      let pdf = this.epsConverted.get(key);
+      if (!pdf) {
+        this.progress(`Converting ${basename(path)} to PDF…`, 'compile');
+        try {
+          pdf = await epsToPdf(data, (loaded, total) =>
+            this.progress('Downloading the EPS converter (Ghostscript, once)…', 'download', loaded, total),
+          );
+          this.epsConverted.set(key, pdf);
+        } catch (e) {
+          warnings.push(`Could not convert ${path} to PDF: ${(e as Error).message}`);
+          continue;
+        }
+      }
+      const out = `${PROJECT_ROOT}/${epsOutputPath(path)}`;
+      host.writeFile(out, pdf);
+      this.epsWritten.push(out);
+    }
+    // Make graphicx look for the converted files, unless the project brings its own graphics.cfg.
+    const cfg = `${cwd}/graphics.cfg`;
+    if (!host.exists(cfg) && host.exists(SYSTEM_GRAPHICS_CFG)) {
+      host.writeFile(cfg, EPS_GRAPHICS_CFG(SYSTEM_GRAPHICS_CFG));
+      this.epsWritten.push(cfg);
+    }
+    return warnings;
+  }
+
   /** Which data packages (TeX Live collections) provide the given file names? */
   private collectionsFor(names: Iterable<string>): EngineDataPackage[] {
     const need = new Map<string, EngineDataPackage>();
@@ -255,6 +308,7 @@ export class TexCompiler {
 
     this.progress('Syncing project files…');
     this.syncProject(req);
+    notices.push(...(await this.prepareEps(req, cwd)));
     if (!host.exists(`${PROJECT_ROOT}/${mainPath}`)) {
       throw new Error(`Main file "${mainPath}" does not exist in the project`);
     }

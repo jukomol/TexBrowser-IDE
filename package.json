@@ -20,6 +20,7 @@
     "e2e": "node tests/e2e/run-e2e.mjs"
   },
   "dependencies": {
+    "@okathira/ghostpdl-wasm": "1.1.0",
     "clsx": "^2.1.1",
     "fflate": "^0.8.3",
     "idb": "^8.0.3",
