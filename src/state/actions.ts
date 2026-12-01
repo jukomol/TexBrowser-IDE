@@ -6,7 +6,7 @@
 import { EngineClient, CompileCancelledError } from '../engine/EngineClient';
 import type { TexEngine } from '../engine/protocol';
 import { Workspace, guessMainFile } from './workspace';
-import { getState, setState, patchCompile, toast, openDialog, initialCompile, updateSettings, closeDialog } from './store';
+import { getState, setState, patchCompile, toast, openDialog, initialCompile, updateSettings, closeDialog, expandTreeTo } from './store';
 import * as db from '../storage/db';
 import { createSnapshot, contentKey, snapshotFiles } from '../storage/history';
 import { downloadBytes, downloadProjectZip, downloadText, readFileList, unzipProject, type ImportedFile } from '../storage/local-disk';
@@ -124,6 +124,7 @@ export async function openProject(id: string) {
     epoch: s.epoch + 1,
     reveal: null,
     pdfTarget: null,
+    treeExpanded: null, // every folder starts closed in a freshly opened project
   }));
   lastSnapshotKey = contentKey(next);
   await db.kvSet('lastProject', id);
@@ -188,6 +189,7 @@ export function promptNewFile(dir = '') {
       if (!path) throw new Error('Invalid file name');
       if (ws.get(path)) throw new Error(`${path} already exists`);
       ws.writeFile(path, newFileContent(path));
+      expandTreeTo(path);
       openFile(path);
     },
   });
@@ -202,7 +204,8 @@ export function promptNewFolder(dir = '') {
     placeholder: 'figures',
     confirm: 'Create',
     onSubmit: (name) => {
-      ws?.createFolder(joinPath(dir, name));
+      const created = ws?.createFolder(joinPath(dir, name));
+      if (created) expandTreeTo(`${created}/`);
     },
   });
 }

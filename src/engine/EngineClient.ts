@@ -42,6 +42,8 @@ export class EngineClient {
   private bootReject: ((e: Error) => void) | null = null;
   private pending = new Map<number, { resolve: (r: CompileResult) => void; reject: (e: Error) => void; timer: ReturnType<typeof setTimeout> }>();
   private nextId = 1;
+  /** Bumped by every cancel and worker teardown; compiles started before it are void. */
+  private generation = 0;
   private listeners = new Set<Listener>();
   private stdoutListeners = new Set<(chunk: string) => void>();
   private snapshot: EngineSnapshot = { state: 'idle', progress: null, info: null, error: null };
@@ -159,7 +161,11 @@ export class EngineClient {
   }
 
   async compile(req: Omit<CompileRequest, 'id'>): Promise<CompileResult> {
+    // A cancel while the engine is still booting must stop this compile too: it has
+    // not reached the worker yet, so terminating the worker alone would not.
+    const generation = this.generation;
     await this.start();
+    if (generation !== this.generation) throw new CompileCancelledError();
     const id = this.nextId++;
     this.set({ state: 'compiling', error: null });
     return new Promise<CompileResult>((resolve, reject) => {
@@ -175,10 +181,16 @@ export class EngineClient {
 
   /** Abort the running compile (if any) by terminating the worker. */
   cancel() {
+    this.generation++; // also cancels compiles still waiting for the engine to boot
     if (this.pending.size) this.terminate(new CompileCancelledError());
   }
 
   private terminate(reason: Error) {
+    this.generation++;
+    // Compiles waiting for this worker to boot would otherwise wait forever (and the
+    // IDE runs one compile at a time, so every later compile would queue behind them).
+    this.bootReject?.(reason);
+    this.bootResolve = this.bootReject = null;
     for (const [, p] of this.pending) {
       clearTimeout(p.timer);
       p.reject(reason);
