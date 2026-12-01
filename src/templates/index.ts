@@ -1,11 +1,15 @@
 /**
- * Project templates. Source files live in ./files/<template>/… and are bundled
- * as raw strings; sample images are drawn on a canvas at creation time so the
- * repository contains no binary blobs.
+ * Project templates. Source files live in ./files/<template>/… and are loaded on
+ * demand when a project is created (the MDPI class files alone are ~500 KB), so
+ * they stay out of the main bundle. Sample images are drawn on a canvas at
+ * creation time; the few binary assets a template needs as-is (the MDPI logos)
+ * are PDFs, inlined into their own lazy chunk.
  */
 import type { TexEngine } from '../engine/protocol';
 
-const RAW = import.meta.glob('./files/**/*', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+type Loaders<T> = Record<string, () => Promise<T>>;
+const TEXT = import.meta.glob(['./files/**/*', '!./files/**/*.pdf'], { query: '?raw', import: 'default' }) as Loaders<string>;
+const BINARY = import.meta.glob('./files/**/*.pdf', { query: '?inline', import: 'default' }) as Loaders<string>;
 
 export interface TemplateInfo {
   id: string;
@@ -28,6 +32,8 @@ export const TEMPLATES: TemplateInfo[] = [
   { id: 'paper', name: 'Research paper', emoji: '🔬', engine: 'pdftex', mainFile: 'main.tex', tags: ['Academic'],
     description: 'Abstract, theorems, figures, booktabs tables, natbib and cleveref.',
     images: { 'figures/results.png': 'Accuracy by method' } },
+  { id: 'mdpi', name: 'MDPI journal article', emoji: '📰', engine: 'pdftex', mainFile: 'main.tex', tags: ['Academic', 'Journal'],
+    description: 'Official MDPI manuscript template (APA). Set your journal in \\documentclass.' },
   { id: 'thesis', name: 'Thesis / report', emoji: '🎓', engine: 'pdftex', mainFile: 'main.tex', tags: ['Academic', 'Multi-file'],
     description: 'Title page, front matter, chapters in separate files, appendix, bibliography.' },
   { id: 'beamer', name: 'Beamer slides', emoji: '📽️', engine: 'pdftex', mainFile: 'main.tex', tags: ['Presentation'],
@@ -44,11 +50,20 @@ export const TEMPLATES: TemplateInfo[] = [
     description: 'Native Unicode input and OpenType fonts with the XeTeX engine.' },
 ];
 
-export function templateTextFiles(id: string): Record<string, string> {
+/** Load a template's files from one of the globs above: relative path → contents. */
+async function loadFiles<T>(loaders: Loaders<T>, id: string): Promise<[string, T][]> {
   const prefix = `./files/${id}/`;
-  const out: Record<string, string> = {};
-  for (const [key, text] of Object.entries(RAW)) if (key.startsWith(prefix)) out[key.slice(prefix.length)] = text;
-  return out;
+  const entries = Object.entries(loaders).filter(([key]) => key.startsWith(prefix));
+  return Promise.all(entries.map(async ([key, load]) => [key.slice(prefix.length), await load()] as [string, T]));
+}
+
+/** Bytes of a `data:` URL (how Vite inlines binary assets). */
+export function dataUrlBytes(url: string): Uint8Array {
+  const comma = url.indexOf(',');
+  const meta = url.slice(0, comma);
+  const body = url.slice(comma + 1);
+  if (!meta.endsWith(';base64')) return new TextEncoder().encode(decodeURIComponent(body));
+  return Uint8Array.from(atob(body), (c) => c.charCodeAt(0));
 }
 
 /** Draw a small bar chart and return it as PNG bytes. */
@@ -95,9 +110,11 @@ export async function drawSampleChart(title: string): Promise<Uint8Array> {
 
 export async function templateFiles(id: string): Promise<{ path: string; text?: string; data?: Uint8Array }[]> {
   const t = TEMPLATES.find((x) => x.id === id) ?? TEMPLATES[1];
-  const files: { path: string; text?: string; data?: Uint8Array }[] = Object.entries(templateTextFiles(t.id)).map(
-    ([path, text]) => ({ path, text }),
-  );
+  const [texts, binaries] = await Promise.all([loadFiles(TEXT, t.id), loadFiles(BINARY, t.id)]);
+  const files: { path: string; text?: string; data?: Uint8Array }[] = [
+    ...texts.map(([path, text]) => ({ path, text })),
+    ...binaries.map(([path, url]) => ({ path, data: dataUrlBytes(url) })),
+  ];
   for (const [path, title] of Object.entries(t.images ?? {})) {
     try {
       files.push({ path, data: await drawSampleChart(title) });

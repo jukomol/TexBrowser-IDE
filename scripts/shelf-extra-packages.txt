@@ -51,3 +51,10 @@ notomath
 fontawesome
 fontawesome5
 academicons
+
+# Blackboard bold for \mathbbm (MDPI's mdpi.cls loads bbm). Upstream the bbm fonts
+# exist only as METAFONT sources, which the browser engine cannot run; their Type 1
+# versions are traced by scripts/trace-mf-fonts.sh into vendor/traced-fonts (passed
+# with --extra-texmf), and join the TFMs in the same bbm bundle.
+bbm-macros
+bbm

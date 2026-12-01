@@ -45,6 +45,7 @@ function check(name, r, e, ms) {
   if (e.fetchedIncludes && !r.fetched.some((f) => f === e.fetchedIncludes)) problems.push(`did not fetch ${e.fetchedIncludes}`);
   if (e.passesAtLeast && r.passes < e.passesAtLeast) problems.push(`only ${r.passes} passes`);
   if (e.stepsInclude && !r.steps.some((s) => s.tool === e.stepsInclude)) problems.push(`no ${e.stepsInclude} step`);
+  if (e.noUnresolved && r.unresolved.length) problems.push(`unresolved ${r.unresolved.join(', ')}`);
   const summary = `${r.status} pdf=${r.pdf}B synctex=${r.synctex}B passes=${r.passes} steps=${r.steps.map((s) => `${s.tool}:${s.exitCode}:${s.ms}ms`).join(',')} fetched=[${r.fetched.join(',')}] unresolved=[${r.unresolved.join(',')}] ${ms}ms`;
   if (problems.length) {
     failures++;

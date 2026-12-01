@@ -1,4 +1,84 @@
 // Documents exercised by the engine end-to-end test (tests/e2e/engine.mjs).
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+/** A project template from src/templates/files as the IDE creates it: text files, plus PDFs as base64. */
+function templateProject(id) {
+  const root = fileURLToPath(new URL(`../../src/templates/files/${id}/`, import.meta.url));
+  const files = {};
+  const binary = {};
+  const walk = (dir, rel) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const r = rel ? `${rel}/${e.name}` : e.name;
+      if (e.isDirectory()) walk(path.join(dir, e.name), r);
+      else if (e.name.endsWith('.pdf')) binary[r] = fs.readFileSync(path.join(dir, e.name)).toString('base64');
+      else files[r] = fs.readFileSync(path.join(dir, e.name), 'utf8');
+    }
+  };
+  walk(root, '');
+  return { files, binary };
+}
+
+const MDPI = templateProject('mdpi');
+/** The MDPI template switched to a numbered journal, citing from an external .bib file. */
+const mdpiWithBibtex = () => {
+  const tex = MDPI.files['main.tex'];
+  const start = tex.indexOf('\\begin{thebibliography}');
+  const end = tex.indexOf('\\end{thebibliography}') + '\\end{thebibliography}'.length;
+  return {
+    ...MDPI.files,
+    'main.tex': (tex.slice(0, start) + '\\bibliography{references}' + tex.slice(end))
+      .replace('\\documentclass[apajournal,', '\\documentclass[agriculture,')
+      .replaceAll('\\citep{', '\\cite{'),
+    'references.bib': String.raw`@article{ref-journal, author={Azikiwe, Henry and Bello, Ada}, title={Title of the cited article}, journal={Journal Title}, volume={10}, pages={1--10}, year={2020}}
+@book{ref-book1, author={Azikiwe, Henry and Bello, Ada}, title={Book title}, publisher={Publisher Name}, year={2021}}
+@incollection{ref-book2, author={Davison, Tom E.}, title={Title of the chapter}, booktitle={Title of the book}, publisher={Publisher}, year={2019}}
+@unpublished{ref-unpublish, author={Lippincott, Tim}, title={Unpublished manuscript}, note={Unpublished}, year={2019}}
+@misc{ref-url, author={Harwood, John}, title={Title of the cited article}, howpublished={\url{https://www.mdpi.com}}, year={2008}}
+@inproceedings{ref-proceeding, author={Fistek, Anna}, title={Title of contribution}, booktitle={Conference Name}, year={2017}}
+@phdthesis{ref-thesis, author={Hutcheson, Vera H.}, title={Title of thesis}, school={Name of Institution}, year={2012}}`,
+  };
+};
+
+/** The MDPI template with other class options (journal, status, extras). */
+const mdpiWithOptions = (options) => ({
+  ...MDPI.files,
+  'main.tex': MDPI.files['main.tex'].replace('\\documentclass[apajournal,article,submit,moreauthors]', `\\documentclass[${options}]`),
+});
+
+/**
+ * Everything the MDPI class can put on a page that needs a font or a support package:
+ * every bbm font (\mathbbm; METAFONT-only upstream, traced to Type 1 in vendor/traced-fonts),
+ * at every size and series, the symbol packages the class loads, and every character
+ * Definitions/unicode.tex maps (class option unicode; needs tipa and stmaryrd).
+ */
+function mdpiFontStress() {
+  const root = (rel) => fileURLToPath(new URL(`../../${rel}`, import.meta.url));
+  const bbm = fs.readFileSync(root('vendor/traced-fonts/fonts/map/pdftex/bbm/bbm.map'), 'utf8')
+    .split('\n').filter((l) => l && !l.startsWith('%')).map((l) => l.split(' ')[0]);
+  const chars = [...MDPI.files['Definitions/unicode.tex'].matchAll(/^\\DeclareUnicodeCharacter\{([0-9A-Fa-f]+)\}/gm)]
+    .map((m) => String.fromCodePoint(parseInt(m[1], 16)));
+  const shapes = [['bbm', 'm', 'n'], ['bbm', 'm', 'sl'], ['bbm', 'bx', 'n'], ['bbm', 'bx', 'sl'], ['bbm', 'b', 'n'],
+    ['bbmss', 'm', 'n'], ['bbmss', 'm', 'it'], ['bbmss', 'bx', 'n'], ['bbmtt', 'm', 'n']];
+  const sizes = ['tiny', 'scriptsize', 'footnotesize', 'small', 'normalsize', 'large', 'Large', 'LARGE', 'huge', 'Huge'];
+  const body = [
+    String.raw`\section{Blackboard bold}`,
+    String.raw`$\mathbbm{1}_{A}$, $x_{y_{\mathbbm{1}}}$, $\mathbbm{ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 12()[]}$, $\mathbbmss{1R}$, $\mathbbmtt{1R}$, {\boldmath$\mathbbm{1}$}.\footnote{$\mathbbm{1}$}`,
+    String.raw`\begin{equation}\mathbbm{E}[\mathbbm{1}_{X>0}] = \sum_{k\in\mathbbm{N}} \mathbbm{P}(X=k)\end{equation}`,
+    ...sizes.map((z) => `{\\${z} ${shapes.map(([f, w, s]) => `{\\usefont{U}{${f}}{${w}}{${s}}1R}`).join(' ')}}\\par`),
+    bbm.map((f) => `{\\font\\x=${f} \\x 1R}`).join(' ') + '\\par',
+    String.raw`\section{Symbols}`,
+    String.raw`\Square\ \XBox\ \smiley\ \male\ \diameter\ \permil\ \textbf{\smiley} $\upalpha\upmu\Upomega$ $\tcmu\ \tcohm$ \ding{51}\ding{55} $\mathbb{R}\mathfrak{g}\checkmark\bm{\alpha}$ \textmu\ \texteuro\ \textcelsius\ \hl{hl} \st{st} \uline{u} \uwave{w}\par`,
+    ...sizes.map((z) => `{\\${z} rm \\textsf{sf \\textbf{bf} \\textit{it}} \\texttt{tt} \\textsc{Sc} \\textsl{sl}}\\par`),
+    String.raw`\section{Unicode}`,
+    chars.join(' ') + '\\par',
+  ].join('\n');
+  const tex = mdpiWithOptions('apajournal,article,submit,moreauthors,unicode')['main.tex'];
+  const at = tex.indexOf('\\section{Introduction}');
+  return { ...MDPI.files, 'main.tex': tex.slice(0, at) + body + '\n\n' + tex.slice(at) };
+}
+
 export const DOCS = {
   macros: {
     engine: 'pdftex',
@@ -227,6 +307,61 @@ Hello \undefinedmacro{} world.
 \end{document}`,
     },
     expect: { status: ['success', 'warnings'], fetchedIncludes: 'newtx', logIncludes: ['newtxtext.sty', 'lastpage.sty'], logExcludes: ['mathptmx.sty'], passesAtLeast: 2 },
+  },
+  // The MDPI journal template exactly as the New Project dialog creates it. Its class
+  // needs verse (texlive-humanities) and bbm (fonts-extra) from the shelf, apacite's
+  // language file (requested only in a warning) and its logos as PDF (no EPS conversion).
+  mdpi: {
+    engine: 'pdftex',
+    files: MDPI.files,
+    binary: MDPI.binary,
+    expect: {
+      status: ['success', 'warnings'],
+      logIncludes: ['verse.sty', 'bbm.sty', 'english.apc', 'Definitions/logo-mdpi.pdf', 'Definitions/logo-orcid.pdf'],
+      logExcludes: ['not found', 'There were undefined references', 'There were undefined citations'],
+      passesAtLeast: 2,
+    },
+  },
+  // ...switched to a numbered journal with an external .bib: BibTeX has to find the
+  // style the class picks by its relative path, Definitions/mdpi.bst.
+  'mdpi-bibtex': {
+    engine: 'pdftex',
+    files: mdpiWithBibtex(),
+    binary: MDPI.binary,
+    expect: {
+      status: ['success', 'warnings'],
+      stepsInclude: 'bibtex8',
+      logIncludes: ['main.bbl'],
+      logExcludes: ['not found', 'There were undefined citations'],
+    },
+  },
+  // "accept" (what the template tells authors to switch to) with a numbered journal: the
+  // journal logo is not in the author template, and the APA sample references must still
+  // work with natbib's numbered citations.
+  'mdpi-numbered-accept': {
+    engine: 'pdftex',
+    files: mdpiWithOptions('agriculture,article,accept,pdftex,moreauthors'),
+    binary: MDPI.binary,
+    expect: { status: ['success', 'warnings'], noUnresolved: true, logIncludes: ['Definitions/logo-updates.pdf'], logExcludes: ['not found', 'Undefined control sequence', 'There were undefined citations'] },
+  },
+  'mdpi-chicago': {
+    engine: 'pdftex',
+    files: mdpiWithOptions('arts,article,submit,pdftex,moreauthors'),
+    binary: MDPI.binary,
+    expect: { status: ['success', 'warnings'], noUnresolved: true, logExcludes: ['not found', 'Undefined control sequence', 'There were undefined citations'] },
+  },
+  // Every font and symbol the class can use, and the whole Unicode table (option unicode).
+  // Dozens of Type 1 fonts are missing at first: they must arrive in a couple of rounds.
+  'mdpi-fonts': {
+    engine: 'pdftex',
+    files: mdpiFontStress(),
+    binary: MDPI.binary,
+    expect: {
+      status: ['success', 'warnings'],
+      noUnresolved: true,
+      logIncludes: ['bbm.sty', 'tipa.sty', 'stmaryrd.sty'],
+      logExcludes: ['!pdfTeX error', 'Undefined control sequence', 'not found', 'unavailable in encoding'],
+    },
   },
   lualatex: {
     engine: 'luatex',

@@ -67,6 +67,52 @@ export class TexCompiler {
       this.shelf.mounted.clear();
       this.shelf.overlayMounted = false;
     }
+    this.fontMap = null;
+  }
+
+  /** pdftex.map as TFM name → font files (Type 1 fonts, encodings); parsed once per overlay. */
+  private fontMap: Map<string, string[]> | null = null;
+
+  private loadFontMap(): Map<string, string[]> {
+    if (this.fontMap) return this.fontMap;
+    const map = new Map<string, string[]>();
+    const text = this.host.readText(`${SHELF_ROOT}/fonts/map/pdftex/updmap/pdftex.map`) ?? '';
+    for (const line of text.split('\n')) {
+      if (!line || /^[%#*;]/.test(line)) continue;
+      const tokens = line.match(/"[^"]*"|\S+/g);
+      if (!tokens) continue;
+      const files: string[] = [];
+      for (let i = 1; i < tokens.length; i++) {
+        const t = tokens[i];
+        if (!t.startsWith('<')) continue;
+        const name = t.replace(/^<[<[]?/, '') || tokens[++i]; // "<file" or "< file"
+        if (name) files.push(name);
+      }
+      if (files.length) map.set(tokens[0].replace(/^[+=-]/, ''), files);
+    }
+    if (text) this.fontMap = map;
+    return map;
+  }
+
+  /**
+   * Font files for every TFM the last run loaded (from its .fls) that the shelf has
+   * and has not mounted yet. pdfTeX stops at the first Type 1 font it cannot open,
+   * so fetching only that one costs a full rerun per font; a document with
+   * blackboard bold at four sizes would need four. This fetches them all at once
+   * (some may have been loaded without being typeset; they are small and cached).
+   */
+  private fontFilesOfRun(fls: string | null): string[] {
+    const shelf = this.shelf;
+    if (!fls || !shelf) return [];
+    const map = this.loadFontMap();
+    const out = new Set<string>();
+    for (const m of fls.matchAll(/^INPUT (.+\.tfm)$/gm)) {
+      for (const f of map.get(basename(m[1]).replace(/\.tfm$/, '')) ?? []) {
+        const id = shelf.resolveFile(f);
+        if (id !== undefined && !shelf.mounted.has(id)) out.add(f);
+      }
+    }
+    return [...out];
   }
 
   // -------------------------------------------------------------------------
@@ -174,7 +220,9 @@ export class TexCompiler {
   private texCommand(engine: TexEngine, main: string, req: CompileRequest): string[] {
     // -no-shell-escape is essential: with restricted shell escape enabled, XeTeX
     // tries to spawn a shell during start-up and blocks forever inside WebAssembly.
-    const common = ['-no-shell-escape', '-interaction=nonstopmode', '-file-line-error'];
+    // -recorder writes <job>.fls, the list of every file the run opened: it tells us
+    // which fonts a document loaded (see fontFilesOfRun).
+    const common = ['-no-shell-escape', '-interaction=nonstopmode', '-file-line-error', '-recorder'];
     if (req.synctex) common.unshift('-synctex=1');
     if (req.haltOnError) common.push('-halt-on-error');
     switch (engine) {
@@ -246,6 +294,7 @@ export class TexCompiler {
 
     let passes = 0;
     let resolveRounds = 0;
+    let fontRounds = 0;
     let bibtexLog: string | null = null;
     let bibtexFailed = false;
     let log = '';
@@ -264,11 +313,18 @@ export class TexCompiler {
       log = host.readText(out('log')) ?? lastRun.stdout;
 
       // 1. Missing packages / fonts → fetch and try again.
-      if (resolveRounds < 10) {
+      if (resolveRounds < 16) {
         const missing = findMissing(`${log}\n${lastRun.stdout}\n${lastRun.stderr}`);
+        // A missing Type 1 font: fetch just that one the first time (most documents need
+        // one or two). If another is missing after that, fetch every font the run loaded
+        // so that the rest cannot cost one rerun each.
+        if (missing.files.some((f) => /\.(pfb|pfa)$/i.test(f)) && fontRounds++ > 0) {
+          missing.files.push(...this.fontFilesOfRun(host.readText(out('fls'))));
+        }
         if (missing.files.length || missing.fonts.length) {
           const { mounted, unresolved: u } = await this.resolve(missing.files, missing.fonts, req.useShelf);
-          unresolved = u;
+          // Files named only in warnings are fetched when they exist, never reported missing.
+          unresolved = u.filter((n) => !missing.optional.includes(n));
           if (mounted.length) {
             fetched.push(...mounted);
             resolveRounds++;
@@ -332,6 +388,7 @@ export class TexCompiler {
       const code = run(['xdvipdfmx', '-q', '-o', `${job}.pdf`, `${job}.xdv`], 'xdvipdfmx');
       if (code !== 0) {
         const missing = findMissing(`${lastRun.stdout}\n${lastRun.stderr}`);
+        if (missing.files.length) missing.files.push(...this.fontFilesOfRun(host.readText(out('fls'))));
         if (missing.files.length) {
           const { mounted } = await this.resolve(missing.files, [], req.useShelf);
           if (mounted.length) {

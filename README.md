@@ -42,7 +42,7 @@ Browser-side TeX usually means a JavaScript re-implementation (latex.js) that ou
 
 - **Engine.** [BusyTeX](https://github.com/busytex/busytex) builds pdfTeX, XeTeX, bibtex8, makeindex and xdvipdfmx into a single Emscripten binary. `scripts/fetch-engine.mjs` downloads a pinned build (TeX Live 2022), checks every file against its SHA-256, and writes `public/engine/manifest.json`.
 - **Fast reruns.** The WASM module is instantiated once. After each tool run, the worker restores a snapshot of the low heap instead of re-instantiating (about 70 ms), so a latexmk loop of several passes stays interactive. kpathsea gets runtime-generated `ls-R` databases, which cut an incremental compile from 3.3 s to about 1.2 s.
-- **The package shelf.** `scripts/build-shelf.mjs` turns a TeX Live installation into about 3,600 small `.tgz` bundles (one per package, with a dependency graph, a font-name index and a merged `pdftex.map`), about 430 MB in total. It includes journal classes and bibliography styles (Elsevier `elsarticle`, IEEEtran, ACM `acmart`, Springer `llncs`, REVTeX, AASTeX…) and a curated list of popular fonts from the 1.7 GB `fonts-extra` collection (newtx, Libertine, Source Pro, Roboto, Fira, EB Garamond…; see `scripts/shelf-extra-packages.txt`). Before compiling, the worker scans the sources for `\usepackage`, `\documentclass`, `\RequirePackage`, `\IfFileExists` probes, fonts and bib styles. After each pass it reads the log for missing files, fetches the bundles that provide them, and reruns. Large upstream collections are mounted whole when that is cheaper.
+- **The package shelf.** `scripts/build-shelf.mjs` turns a TeX Live installation into about 3,600 small `.tgz` bundles (one per package, with a dependency graph, a font-name index and a merged `pdftex.map`), about 430 MB in total. It includes journal classes and bibliography styles (Elsevier `elsarticle`, IEEEtran, ACM `acmart`, Springer `llncs`, REVTeX, AASTeX…) and a curated list of popular fonts from the 1.7 GB `fonts-extra` collection (newtx, Libertine, Source Pro, Roboto, Fira, EB Garamond…; see `scripts/shelf-extra-packages.txt`). Fonts that TeX Live ships only as METAFONT sources, which cannot run in the browser, are traced into Type 1 outlines by `scripts/trace-mf-fonts.sh` (`vendor/traced-fonts`; today the `bbm` fonts behind `\mathbbm`). Before compiling, the worker scans the sources for `\usepackage`, `\documentclass`, `\RequirePackage`, `\IfFileExists` probes, fonts and bib styles. After each pass it reads the log for missing files, fetches the bundles that provide them, and reruns. pdfTeX stops at the first font file it cannot open, so if a second one is missing the worker fetches every font the run loaded (from pdfTeX's `-recorder` list) in one go. Large upstream collections are mounted whole when that is cheaper.
 - **XeLaTeX** runs `xelatex -no-pdf` then `xdvipdfmx`, with a generated `fonts.conf`. **BibTeX** is `bibtex8 --8bit --huge`, and biblatex uses its BibTeX backend (biber is not available in WASM).
 - **Output** is a real PDF plus `synctex.gz`. Aux files are kept between compiles, so edits usually need one pass.
 
@@ -93,11 +93,12 @@ npm run engine:fetch          # ~180 MB WASM engine → public/engine (pinned, S
 # optional but recommended: the on-demand package shelf → public/shelf
 sudo apt-get install --no-install-recommends texlive-latex-extra texlive-pictures \
   texlive-science texlive-bibtex-extra texlive-fonts-recommended texlive-lang-greek \
-  texlive-plain-generic texlive-publishers tex-gyre cm-super
+  texlive-plain-generic texlive-publishers texlive-humanities tipa tex-gyre cm-super
 # optional: popular fonts from texlive-fonts-extra, unpacked aside (1.7 GB)
 (cd /tmp && apt-get download texlive-fonts-extra && dpkg-deb -x texlive-fonts-extra_*.deb fonts-extra)
 npm run shelf:build -- --texmf /usr/share/texlive/texmf-dist --texmf /usr/share/texmf \
-  --extra-texmf /tmp/fonts-extra/usr/share/texlive/texmf-dist --extra-packages scripts/shelf-extra-packages.txt \
+  --extra-texmf /tmp/fonts-extra/usr/share/texlive/texmf-dist --extra-texmf vendor/traced-fonts \
+  --extra-packages scripts/shelf-extra-packages.txt \
   --map /var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map --label "TeX Live 2023 (Ubuntu 24.04)"
 
 npm run dev                   # http://localhost:5173
