@@ -93,7 +93,7 @@ npm run engine:fetch          # ~180 MB WASM engine → public/engine (pinned, S
 # optional but recommended: the on-demand package shelf → public/shelf
 sudo apt-get install --no-install-recommends texlive-latex-extra texlive-pictures \
   texlive-science texlive-bibtex-extra texlive-fonts-recommended texlive-lang-greek \
-  texlive-plain-generic texlive-publishers tex-gyre cm-super
+  texlive-plain-generic texlive-publishers texlive-humanities tex-gyre cm-super
 # optional: popular fonts from texlive-fonts-extra, unpacked aside (1.7 GB)
 (cd /tmp && apt-get download texlive-fonts-extra && dpkg-deb -x texlive-fonts-extra_*.deb fonts-extra)
 npm run shelf:build -- --texmf /usr/share/texlive/texmf-dist --texmf /usr/share/texmf \

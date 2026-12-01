@@ -1,4 +1,46 @@
 // Documents exercised by the engine end-to-end test (tests/e2e/engine.mjs).
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+/** A project template from src/templates/files as the IDE creates it: text files, plus PDFs as base64. */
+function templateProject(id) {
+  const root = fileURLToPath(new URL(`../../src/templates/files/${id}/`, import.meta.url));
+  const files = {};
+  const binary = {};
+  const walk = (dir, rel) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const r = rel ? `${rel}/${e.name}` : e.name;
+      if (e.isDirectory()) walk(path.join(dir, e.name), r);
+      else if (e.name.endsWith('.pdf')) binary[r] = fs.readFileSync(path.join(dir, e.name)).toString('base64');
+      else files[r] = fs.readFileSync(path.join(dir, e.name), 'utf8');
+    }
+  };
+  walk(root, '');
+  return { files, binary };
+}
+
+const MDPI = templateProject('mdpi');
+/** The MDPI template switched to a numbered journal, citing from an external .bib file. */
+const mdpiWithBibtex = () => {
+  const tex = MDPI.files['main.tex'];
+  const start = tex.indexOf('\\begin{thebibliography}');
+  const end = tex.indexOf('\\end{thebibliography}') + '\\end{thebibliography}'.length;
+  return {
+    ...MDPI.files,
+    'main.tex': (tex.slice(0, start) + '\\bibliography{references}' + tex.slice(end))
+      .replace('\\documentclass[apajournal,', '\\documentclass[agriculture,')
+      .replaceAll('\\citep{', '\\cite{'),
+    'references.bib': String.raw`@article{ref-journal, author={Azikiwe, Henry and Bello, Ada}, title={Title of the cited article}, journal={Journal Title}, volume={10}, pages={1--10}, year={2020}}
+@book{ref-book1, author={Azikiwe, Henry and Bello, Ada}, title={Book title}, publisher={Publisher Name}, year={2021}}
+@incollection{ref-book2, author={Davison, Tom E.}, title={Title of the chapter}, booktitle={Title of the book}, publisher={Publisher}, year={2019}}
+@unpublished{ref-unpublish, author={Lippincott, Tim}, title={Unpublished manuscript}, note={Unpublished}, year={2019}}
+@misc{ref-url, author={Harwood, John}, title={Title of the cited article}, howpublished={\url{https://www.mdpi.com}}, year={2008}}
+@inproceedings{ref-proceeding, author={Fistek, Anna}, title={Title of contribution}, booktitle={Conference Name}, year={2017}}
+@phdthesis{ref-thesis, author={Hutcheson, Vera H.}, title={Title of thesis}, school={Name of Institution}, year={2012}}`,
+  };
+};
+
 export const DOCS = {
   macros: {
     engine: 'pdftex',
@@ -227,6 +269,33 @@ Hello \undefinedmacro{} world.
 \end{document}`,
     },
     expect: { status: ['success', 'warnings'], fetchedIncludes: 'newtx', logIncludes: ['newtxtext.sty', 'lastpage.sty'], logExcludes: ['mathptmx.sty'], passesAtLeast: 2 },
+  },
+  // The MDPI journal template exactly as the New Project dialog creates it. Its class
+  // needs verse (texlive-humanities) and bbm (fonts-extra) from the shelf, apacite's
+  // language file (requested only in a warning) and its logos as PDF (no EPS conversion).
+  mdpi: {
+    engine: 'pdftex',
+    files: MDPI.files,
+    binary: MDPI.binary,
+    expect: {
+      status: ['success', 'warnings'],
+      logIncludes: ['verse.sty', 'bbm.sty', 'english.apc', 'Definitions/logo-mdpi.pdf', 'Definitions/logo-orcid.pdf'],
+      logExcludes: ['not found', 'There were undefined references', 'There were undefined citations'],
+      passesAtLeast: 2,
+    },
+  },
+  // ...switched to a numbered journal with an external .bib: BibTeX has to find the
+  // style the class picks by its relative path, Definitions/mdpi.bst.
+  'mdpi-bibtex': {
+    engine: 'pdftex',
+    files: mdpiWithBibtex(),
+    binary: MDPI.binary,
+    expect: {
+      status: ['success', 'warnings'],
+      stepsInclude: 'bibtex8',
+      logIncludes: ['main.bbl'],
+      logExcludes: ['not found', 'There were undefined citations'],
+    },
   },
   lualatex: {
     engine: 'luatex',

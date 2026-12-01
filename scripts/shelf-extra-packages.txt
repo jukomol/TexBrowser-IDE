@@ -51,3 +51,7 @@ notomath
 fontawesome
 fontawesome5
 academicons
+
+# Required by journal classes (MDPI's mdpi.cls loads bbm). The bbm fonts themselves
+# are METAFONT-only, so \mathbbm cannot render in the browser, but the class loads.
+bbm-macros

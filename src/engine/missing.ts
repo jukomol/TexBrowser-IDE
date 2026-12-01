@@ -44,6 +44,9 @@ const FILE_RULES: Rule[] = [
   [/I couldn't open style file (\S+)/g, (m) => [m[1].endsWith('.bst') ? m[1] : `${m[1]}.bst`]],
   // LaTeX Font Warning: Font shape `T1/lmr/m/n' undefined → t1lmr.fd
   [/Font shape `([A-Za-z0-9]+)\/([A-Za-z0-9]+)\/[^']*' undefined/g, (m) => [`${m[1].toLowerCase()}${m[2]}.fd`]],
+  // Package apacite Warning: Language definition file english.apc not found.
+  // (A warning, not an error: the run succeeds but the bibliography loses its wording.)
+  [/Language definition file (\S+\.[A-Za-z]+) not found/g, (m) => [m[1]]],
   // ! Package babel Error: Unknown option `ngerman'. → ngerman.ldf
   [/Package babel Error: Unknown option [`']([^'`]+)'/g, (m) => [`${m[1]}.ldf`]],
   // LuaTeX: module 'luaotfload-main' not found

@@ -264,6 +264,23 @@ await step('XeLaTeX template compiles', async () => {
   assert(s.status !== 'failed' && s.pdf > 3000, `xelatex status ${s.status}: ${s.diags.filter((d) => d.severity === 'error').map((d) => d.message).join('; ')}`);
 });
 
+await step('MDPI journal template compiles with its class, logos and APA references', async () => {
+  const t = await lastCompiledAt();
+  await page.evaluate(() => window.__TEXBROWSER__.actions.createProject('MDPI test', 'mdpi'));
+  const s = await waitCompiled(t);
+  assert(s.status !== 'failed' && s.pdf > 50000, `mdpi status ${s.status}: ${s.diags.filter((d) => d.severity === 'error').map((d) => d.message).join('; ')}`);
+  assert(!s.diags.some((d) => d.severity === 'error'), `errors: ${s.diags.filter((d) => d.severity === 'error').map((d) => d.message).join('; ')}`);
+  const files = await page.evaluate(() => {
+    const ws = window.__TEXBROWSER__.actions.workspace();
+    return ws.paths().map((p) => { const f = ws.get(p); return [p, f?.text !== undefined ? 'text' : f?.data ? `${f.data.length}B` : '?']; });
+  });
+  const byPath = Object.fromEntries(files);
+  for (const p of ['main.tex', 'Definitions/mdpi.cls', 'Definitions/mdpi_apacite.sty', 'Definitions/journalnames.tex']) assert(byPath[p] === 'text', `${p}: ${byPath[p]}`);
+  for (const p of ['Definitions/logo-mdpi.pdf', 'Definitions/logo-orcid.pdf']) assert(/^\d{4,}B$/.test(byPath[p] ?? ''), `${p} is not binary: ${byPath[p]}`);
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: `${OUT}/09-mdpi.png` });
+});
+
 await step('Open from GitHub starts a clean project; the first pull asks before mixing files', async () => {
   // A tiny public repository, served by a mock of the GitHub API (anonymous access).
   const repoFiles = { 'main.tex': '\\documentclass{article}\\begin{document}From GitHub.\\end{document}\n', 'refs.bib': '@misc{a, title={A}}\n' };

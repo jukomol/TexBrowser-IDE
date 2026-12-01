@@ -58,10 +58,11 @@ describe('findMissing', () => {
       'I couldn\'t open style file IEEEtran.bst',
       "LaTeX Font Warning: Font shape `T1/lmr/m/n' undefined",
       'xdvipdfmx:warning: Could not find encoding file "cm-super-t1.enc".',
+      'Package apacite Warning: Language definition file english.apc not found.',
     ].join('\n');
     const { files } = findMissing(log);
     for (const f of ['tikz.sty', 'IEEEtran.cls', 'chapter1.tex', 'ecrm1000.tfm', 'sfrm1000.pfb', 'tcrm1000.pfb',
-      'tikzlibraryarrows.meta.code.tex', 'ieee.bbx', 'IEEEtran.bst', 't1lmr.fd', 'cm-super-t1.enc']) {
+      'tikzlibraryarrows.meta.code.tex', 'ieee.bbx', 'IEEEtran.bst', 't1lmr.fd', 'cm-super-t1.enc', 'english.apc']) {
       expect(files, f).toContain(f);
     }
   });
