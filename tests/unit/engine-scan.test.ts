@@ -67,6 +67,17 @@ describe('findMissing', () => {
     }
   });
 
+  it('marks files named only in warnings as optional', () => {
+    const r = findMissing([
+      "! LaTeX Error: File `verse.sty' not found.",
+      "LaTeX Font Warning: Font shape `T3/ppl/m/n' undefined",
+      'Package apacite Warning: Language definition file english.apc not found.',
+    ].join('\n'));
+    expect(r.files).toEqual(expect.arrayContaining(['verse.sty', 't3ppl.fd', 'english.apc']));
+    // Fetched when the shelf has them, but never reported as missing: LaTeX went on without them.
+    expect(r.optional.sort()).toEqual(['english.apc', 't3ppl.fd']);
+  });
+
   it('reports fontspec fonts as fonts, not files', () => {
     const r = findMissing('! Package fontspec Error: The font "TeX Gyre Pagella" cannot be\n(fontspec)                found.');
     expect(r.fonts).toEqual(['TeX Gyre Pagella']);

@@ -22,8 +22,11 @@
 %%%%           v6.0 layout change December 2025
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
-%% TexBrowser IDE: the logos below are referenced without the .eps extension so that
-%% pdfLaTeX uses the PDF copies in Definitions/ (EPS needs shell escape to convert).
+%% TexBrowser IDE changes to this class (search for "TexBrowser IDE" to find them):
+%%  - the MDPI logos are referenced without the .eps extension, so pdfLaTeX uses the
+%%    PDF copies in Definitions/ (converting EPS needs shell escape);
+%%  - journal logos, which the author template does not include, are optional;
+%%  - apacite's label macros are defined for non-APA journals.
 
 %% IDENTIFICATION
 \def\mdpidate{2026-11-09}
@@ -355,6 +358,15 @@
 \RequirePackage[natbibapa]{Definitions/mdpi_apacite} % Only used for APA style journals
           }{%
           \RequirePackage[sort&compress,sectionbib]{natbib}
+          % TexBrowser IDE: the template's sample references are APA-formatted and use
+          % apacite's label macros; keep them compiling when another journal is chosen.
+          \providecommand{\BBA}{\&}\providecommand{\BBAA}{\&}\providecommand{\BBAB}{and}%
+          \providecommand{\BOthers}[1]{et al.}\providecommand{\BOthersPeriod}[1]{et al.}%
+          % Their labels also double-brace the year (\citeauthoryear{..}{{2020a}}), which
+          % natbib cannot read (it inspects the last character for a suffix): unbrace it.
+          \let\mdpi@natbibciteauthoryear\citeauthoryear
+          \def\citeauthoryear#1#2#3(@)(@)\@nil#4{\mdpi@citeauthoryear{#1}#2\@nil{#3}{#4}}%
+          \def\mdpi@citeauthoryear#1#2\@nil#3#4{\mdpi@natbibciteauthoryear{#1}{#2}#3(@)(@)\@nil{#4}}%
 } % Option sectionbib is for optionally organizing references using sections (author request)
 
 \renewcommand\NAT@set@cites{%
@@ -1007,6 +1019,15 @@
 
 %% ORCID
 \newcommand{\orcidicon}{\includegraphics[width=0.32cm]{Definitions/logo-orcid.pdf}}
+%% TexBrowser IDE: MDPI's author template does not include the journal logos that the
+%% accept and preprint layouts show, so "accept" stopped with "File not found". Show a
+%% logo when Definitions/ has one (PDF, PNG, JPEG or EPS) and leave the space empty
+%% otherwise. #1: \includegraphics options, #2: file name without extension.
+\newcommand{\mdpi@optionallogo}[2]{%
+  \let\mdpi@logofile\@empty
+  \@for\mdpi@logoext:=pdf,png,jpg,jpeg,eps\do{%
+    \ifx\mdpi@logofile\@empty\IfFileExists{#2.\mdpi@logoext}{\edef\mdpi@logofile{#2.\mdpi@logoext}}{}\fi}%
+  \ifx\mdpi@logofile\@empty\else\includegraphics[#1]{\mdpi@logofile}\fi}
 \foreach \x in {A, ..., Z}{%
 	\edef\mdpi@orcid@def{%
 		\noexpand\href{https://orcid.org/\noexpand\csname orcidauthor\x\noexpand\endcsname}{\noexpand\orcidicon}%
@@ -1129,24 +1150,24 @@
 					\includegraphics[height=1cm]{Definitions/logo-mdpi}}%
 					}{
 					\href{https://www.mdpi.com/journal/\@journal}{
-					\includegraphics[height=1.2cm]{Definitions/\@journal-logo}}%
+					\mdpi@optionallogo{height=1.2cm}{Definitions/\@journal-logo}}%
 					\hfill
 					\ifthenelse{\equal{\@IsAssociation}{\@empty} \OR \isundefined{\@IsAssociation}}{%
 					\ifthenelse{\equal{\@journal}{ijom}}{%
-						\href{https://www.mdpi.com}{\includegraphics[height=1cm]{Definitions/logo-mdpi-ijom}}
+						\href{https://www.mdpi.com}{\mdpi@optionallogo{height=1cm}{Definitions/logo-mdpi-ijom}}
 						}{
 					\ifthenelse{\equal{\@journal}{siuj}}{%
-						\href{https://www.mdpi.com}{\includegraphics[height=1cm]{Definitions/logo-mdpi-siuj}}
+						\href{https://www.mdpi.com}{\mdpi@optionallogo{height=1cm}{Definitions/logo-mdpi-siuj}}
 						}{
 						\ifthenelse{\equal{\@journal}{scipharm}}{%
-							\href{https://www.mdpi.com}{\includegraphics[height=1cm]{Definitions/logo-mdpi-scipharm}}%
+							\href{https://www.mdpi.com}{\mdpi@optionallogo{height=1cm}{Definitions/logo-mdpi-scipharm}}%
 						}{%
 							\href{https://www.mdpi.com}{\includegraphics[height=1cm]{Definitions/logo-mdpi}}%
 							}			
 				                 }%				
 				            }%				
 				        }{	
-				\href{https://www.mdpi.com}{\includegraphics[height=1cm]{Definitions/logo-mdpi-\@journal}}%	
+				\href{https://www.mdpi.com}{\mdpi@optionallogo{height=1cm}{Definitions/logo-mdpi-\@journal}}%	
 				      }%		
 			      }%	
 				\par

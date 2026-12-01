@@ -11,6 +11,12 @@ export interface MissingReport {
   files: string[];
   /** Font family names that fontspec/XeTeX could not find. */
   fonts: string[];
+  /**
+   * The subset of `files` deduced from warnings rather than errors (a font shape
+   * LaTeX substituted, an optional language file). Worth fetching when they exist,
+   * but their absence is not a problem: the run went on without them.
+   */
+  optional: string[];
 }
 
 type Rule = [RegExp, (m: RegExpExecArray) => string[]];
@@ -42,15 +48,20 @@ const FILE_RULES: Rule[] = [
   [/Package \w+ Error: File '([^']+)' not found/g, (m) => [m[1]]],
   // BibTeX: I couldn't open style file ieeetr.bst
   [/I couldn't open style file (\S+)/g, (m) => [m[1].endsWith('.bst') ? m[1] : `${m[1]}.bst`]],
-  // LaTeX Font Warning: Font shape `T1/lmr/m/n' undefined → t1lmr.fd
-  [/Font shape `([A-Za-z0-9]+)\/([A-Za-z0-9]+)\/[^']*' undefined/g, (m) => [`${m[1].toLowerCase()}${m[2]}.fd`]],
-  // Package apacite Warning: Language definition file english.apc not found.
-  // (A warning, not an error: the run succeeds but the bibliography loses its wording.)
-  [/Language definition file (\S+\.[A-Za-z]+) not found/g, (m) => [m[1]]],
   // ! Package babel Error: Unknown option `ngerman'. → ngerman.ldf
   [/Package babel Error: Unknown option [`']([^'`]+)'/g, (m) => [`${m[1]}.ldf`]],
   // LuaTeX: module 'luaotfload-main' not found
   [/module '([^']+)' not found/g, (m) => [`${m[1]}.lua`]],
+];
+
+/** Files named only in warnings: LaTeX carried on without them (see MissingReport.optional). */
+const OPTIONAL_RULES: Rule[] = [
+  // LaTeX Font Warning: Font shape `T1/lmr/m/n' undefined → t1lmr.fd (often the .fd exists
+  // and only that series/shape is missing, e.g. bold of a symbol font: LaTeX substitutes)
+  [/Font shape `([A-Za-z0-9]+)\/([A-Za-z0-9]+)\/[^']*' undefined/g, (m) => [`${m[1].toLowerCase()}${m[2]}.fd`]],
+  // Package apacite Warning: Language definition file english.apc not found.
+  // (The run succeeds, but the bibliography loses its wording.)
+  [/Language definition file (\S+\.[A-Za-z]+) not found/g, (m) => [m[1]]],
 ];
 
 const FONT_RULES: Rule[] = [
@@ -95,5 +106,7 @@ export function findMissing(log: string): MissingReport {
   // A fontspec font name is not a file: don't also report it as a missing .tfm.
   const fontSet = new Set(fonts.map((f) => f.toLowerCase()));
   const files = apply(FILE_RULES, text).filter((f) => !fontSet.has(f.replace(/\.tfm$/, '').toLowerCase()));
-  return { files, fonts };
+  const required = new Set(files);
+  const optional = apply(OPTIONAL_RULES, text).filter((f) => !required.has(f));
+  return { files: [...files, ...optional], fonts, optional };
 }

@@ -1,6 +1,17 @@
 %% Updated on 2 September 2026
 %% Pagella-missing / special Unicode mappings (pdfLaTeX) — loaded by mdpi.cls when class option unicode is set.
 %%   \documentclass[...,unicode]{Definitions/mdpi}
+%%
+%% TexBrowser IDE: several mappings below used commands that mdpi.cls never provides
+%% (from tipa, stmaryrd and phonetic), so typing one of those characters stopped the
+%% compile with "Undefined control sequence" in any TeX installation. tipa and stmaryrd
+%% are now loaded at the end of the preamble unless the document already has them (or
+%% another package defining the same symbols), and the phonetic commands are replaced
+%% by their tipa equivalents. Text-only symbols are wrapped in \text in math mode.
+\AtEndPreamble{%
+  \@ifpackageloaded{tipa}{}{\RequirePackage[safe]{tipa}}%
+  \@ifundefined{llbracket}{\RequirePackage{stmaryrd}}{}%
+}
 
 \DeclareUnicodeCharacter{1E45}{\.{n}}
 \DeclareUnicodeCharacter{1E41}{\.{m}}
@@ -116,25 +127,25 @@
 \DeclareUnicodeCharacter{1D467}{\relax\ifmmode z \else $z$\fi}
 
 \DeclareUnicodeCharacter{1E67}{\.{\v s}}
-\DeclareUnicodeCharacter{1E11}{\relax\ifmmode \c{d} \else $\c{d}$\fi}
-\DeclareUnicodeCharacter{1ECB}{\relax\ifmmode \d{i} \else $\d{i}$\fi}
-\DeclareUnicodeCharacter{1D8D}{\relax\ifmmode \textlhookx \else $\textlhookx$\fi}
-\DeclareUnicodeCharacter{104}{\relax\ifmmode \k{A} \else $\k{A}$\fi}
-\DeclareUnicodeCharacter{211E}{\relax\ifmmode \textrecipe \else $\textrecipe$\fi}
-\DeclareUnicodeCharacter{29D}{\relax\ifmmode \textctj \else $\textctj$\fi}
+\DeclareUnicodeCharacter{1E11}{\relax\ifmmode \text{\c{d}}\else \c{d}\fi}
+\DeclareUnicodeCharacter{1ECB}{\relax\ifmmode \text{\d{i}}\else \d{i}\fi}
+\DeclareUnicodeCharacter{1D8D}{\relax\ifmmode \text{\textpalhook{x}}\else \textpalhook{x}\fi}
+\DeclareUnicodeCharacter{104}{\relax\ifmmode \text{\k{A}}\else \k{A}\fi}
+\DeclareUnicodeCharacter{211E}{\relax\ifmmode \text{\textrecipe}\else \textrecipe\fi}
+\DeclareUnicodeCharacter{29D}{\relax\ifmmode \text{\textctj}\else \textctj\fi}
 
 \DeclareUnicodeCharacter{1E2E}{\'{\"I}}
-\DeclareUnicodeCharacter{23F}{\textrts}
+\DeclareUnicodeCharacter{23F}{\textrtails}% nearest tipa glyph: there is none for s with swash tail
 
-\DeclareUnicodeCharacter{2C73}{\varw}
+\DeclareUnicodeCharacter{2C73}{\texthooktop{w}}% w with hook, built from tipa's hook-top accent
 
-\DeclareUnicodeCharacter{2127}{\mho}
+\DeclareUnicodeCharacter{2127}{\relax\ifmmode \mho\else $\mho$\fi}
 
 \DeclareUnicodeCharacter{28C}{\textturnv}
 \DeclareUnicodeCharacter{252}{\textturnscripta}
-\DeclareUnicodeCharacter{259}{\schwa}
-\DeclareUnicodeCharacter{25B}{\m{e}}
-\DeclareUnicodeCharacter{266}{\m{h}}
-\DeclareUnicodeCharacter{127}{\B{h}}
+\DeclareUnicodeCharacter{259}{\textschwa}
+\DeclareUnicodeCharacter{25B}{\textepsilon}
+\DeclareUnicodeCharacter{266}{\texthth}
+\DeclareUnicodeCharacter{127}{\textcrh}
 \DeclareUnicodeCharacter{27E}{\textfishhookr}
 \DeclareUnicodeCharacter{281}{\textinvscr}
