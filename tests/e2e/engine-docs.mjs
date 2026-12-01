@@ -363,6 +363,30 @@ Hello \undefinedmacro{} world.
       logExcludes: ['!pdfTeX error', 'Undefined control sequence', 'not found', 'unavailable in encoding'],
     },
   },
+  // EPS figures: pdfTeX cannot read them and epstopdf needs shell escape, so the worker
+  // converts them with Ghostscript (WebAssembly). Every way of referring to one must work.
+  eps: {
+    engine: 'pdftex',
+    files: {
+      'main.tex': String.raw`\documentclass{article}
+\usepackage{graphicx}
+\graphicspath{{figures/}}
+\begin{document}
+Without extension: \includegraphics[height=1cm]{figures/plot}
+With extension: \includegraphics[height=1cm]{figures/plot.eps}
+Through graphicspath: \includegraphics[height=1cm]{plot}
+\end{document}`,
+    },
+    binary: {
+      'figures/plot.eps': Buffer.from(`%!PS-Adobe-3.0 EPSF-3.0
+%%BoundingBox: 0 0 120 60
+newpath 0 0 moveto 120 60 lineto 4 setlinewidth stroke
+0 0 1 setrgbcolor 60 30 20 0 360 arc fill
+showpage
+`).toString('base64'),
+    },
+    expect: { status: ['success', 'warnings'], noUnresolved: true, logIncludes: ['<use figures/plot-eps-converted-to.pdf>'], logExcludes: ['not found', 'Unknown graphics extension'] },
+  },
   lualatex: {
     engine: 'luatex',
     files: {

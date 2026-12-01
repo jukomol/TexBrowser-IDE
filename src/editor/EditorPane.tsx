@@ -456,7 +456,7 @@ function BinaryPreview({ path, data }: { path: string; data?: Uint8Array }) {
       {extname(path) === 'pdf' ? (
         <iframe title={path} src={url} className="h-[70vh] w-[min(900px,90vw)] rounded-lg border border-line bg-white" />
       ) : extname(path) === 'eps' ? (
-        <div className="text-sm text-muted">EPS preview is not supported — it still works in LaTeX via the engine.</div>
+        <div className="text-sm text-muted">No preview for EPS here. Compiling converts it to PDF (with Ghostscript), so \\includegraphics works as usual.</div>
       ) : (
         <img src={url} alt={path} className="max-h-[65vh] max-w-full rounded-lg border border-line bg-[repeating-conic-gradient(#8882_0_25%,transparent_0_50%)] bg-[length:16px_16px] object-contain" />
       )}

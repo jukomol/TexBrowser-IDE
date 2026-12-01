@@ -281,6 +281,25 @@ await step('MDPI journal template compiles with its class, logos and APA referen
   await page.screenshot({ path: `${OUT}/09-mdpi.png` });
 });
 
+await step('EPS figures are converted with Ghostscript and compile', async () => {
+  let t = await lastCompiledAt();
+  await page.evaluate(() => window.__TEXBROWSER__.actions.createProject('EPS test', 'blank'));
+  await waitCompiled(t);
+  t = await lastCompiledAt();
+  await page.evaluate(() => {
+    const ws = window.__TEXBROWSER__.actions.workspace();
+    const eps = '%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 120 60\nnewpath 0 0 moveto 120 60 lineto 4 setlinewidth stroke\nshowpage\n';
+    ws.writeFile('figures/plot.eps', new TextEncoder().encode(eps));
+    ws.setText('main.tex', '\\documentclass{article}\n\\usepackage{graphicx}\n\\begin{document}\nA \\includegraphics[height=1cm]{figures/plot} B \\includegraphics[height=1cm]{figures/plot.eps}\n\\end{document}\n');
+    window.__TEXBROWSER__.actions.compile({ reason: 'manual' });
+  });
+  const s = await waitCompiled(t);
+  const errs = s.diags.filter((d) => d.severity === 'error').map((d) => d.message);
+  assert(s.status !== 'failed' && !errs.length, `eps status ${s.status}: ${errs.join('; ')}`);
+  const log = await page.evaluate(() => window.__TEXBROWSER__.store.getState().compile.result?.log ?? '');
+  assert(log.includes('<use figures/plot-eps-converted-to.pdf>'), 'converted EPS not used');
+});
+
 await step('Open from GitHub starts a clean project; the first pull asks before mixing files', async () => {
   // A tiny public repository, served by a mock of the GitHub API (anonymous access).
   const repoFiles = { 'main.tex': '\\documentclass{article}\\begin{document}From GitHub.\\end{document}\n', 'refs.bib': '@misc{a, title={A}}\n' };
