@@ -133,14 +133,14 @@ export function FileTree() {
     if (e.dataTransfer.items.length) addFiles(await readDataTransfer(e.dataTransfer, dir), { open: true });
   };
 
+  // The highlighted target follows dragover alone: it fires on the innermost element under
+  // the pointer (a folder stops it reaching the root), and unlike dragleave it always says
+  // where the pointer is. Leaving the tree is handled on the root below.
   const dropProps = (dir: string) => ({
     onDragOver: (e: React.DragEvent) => {
       e.preventDefault();
       e.stopPropagation();
       setDropTarget(dir);
-    },
-    onDragLeave: (e: React.DragEvent) => {
-      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropTarget((t) => (t === dir ? null : t));
     },
     onDrop: (e: React.DragEvent) => void onDrop(e, dir),
   });
@@ -194,7 +194,17 @@ export function FileTree() {
     });
 
   return (
-    <div className="flex h-full flex-col" {...{ [DROP_ZONE_ATTR]: '' }} {...dropProps('')}>
+    <div
+      className="flex h-full flex-col"
+      {...{ [DROP_ZONE_ATTR]: '' }}
+      {...dropProps('')}
+      onDragLeave={(e) => {
+        // Only when the pointer really left the tree (some browsers report no relatedTarget
+        // when moving between our own elements: ignore those).
+        const to = e.relatedTarget as Node | null;
+        if (to && !e.currentTarget.contains(to)) setDropTarget(null);
+      }}
+    >
       <SectionTitle
         actions={
           <>
@@ -207,22 +217,27 @@ export function FileTree() {
       >
         Files
       </SectionTitle>
+      {/* Nothing here may change the layout while a drag is in progress: if the list moved,
+          the folder under the pointer would change and the highlight would jump. The outline
+          is drawn inside the box and the banner floats over the bottom of the list. */}
+      <div className="relative min-h-0 flex-1">
       <div
         className={clsx(
-          'relative min-h-0 flex-1 overflow-y-auto px-1.5 pb-4 transition-colors',
-          fileDrag && 'm-1 rounded-lg outline-dashed outline-2 -outline-offset-2',
+          'h-full overflow-y-auto px-1.5 pb-4 transition-colors',
+          fileDrag && 'rounded-lg outline-dashed outline-2 -outline-offset-4',
           fileDrag && (dropTarget === '' ? 'bg-accent/10 outline-accent' : 'bg-accent/5 outline-accent/50'),
         )}
         onContextMenu={(e) => e.target === e.currentTarget && menu.open(e, folderMenu(''))}
         role="tree"
       >
-        {fileDrag && (
-          <div className="pointer-events-none sticky top-0 z-10 mb-1 rounded-md bg-accent/90 px-2 py-1.5 text-center text-[11.5px] font-medium text-white shadow">
-            Drop files here — onto a folder to put them inside it
-          </div>
-        )}
         {tree.length ? render(tree, 0) : <EmptyState icon={<FilePlus2 className="size-8" />} title="Empty project">Create a file or drop some here.</EmptyState>}
         <div className="px-2 pt-3 text-[11px] leading-relaxed text-faint">Drop images, .bib or .tex files here. Right-click for more options.</div>
+      </div>
+      {fileDrag && (
+        <div className="pointer-events-none absolute inset-x-2 bottom-2 z-10 rounded-md bg-accent/90 px-2 py-1.5 text-center text-[11.5px] font-medium text-white shadow">
+          Drop files here — onto a folder to put them inside it
+        </div>
+      )}
       </div>
       {menu.node}
     </div>
