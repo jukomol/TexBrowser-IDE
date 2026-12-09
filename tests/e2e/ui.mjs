@@ -232,6 +232,36 @@ await step('files dropped on the editor are ignored; the sidebar is the drop zon
   await page.waitForFunction(() => window.__TEXBROWSER__.actions.workspace().paths().includes('images/dropped-in-images.png'), null, { timeout: 5000 });
 });
 
+await step('a file drag held still over a folder does not flash or move the list', async () => {
+  await page.evaluate(() => window.__TEXBROWSER__.store.setState({ sidebar: 'files' }));
+  await page.getByRole('tree').getByText('images', { exact: true }).waitFor();
+  // Browsers fire dragover only every ~350 ms while the mouse is held still (the HTML spec's
+  // pace). Hold a drag over the `images` folder for 3 s at 400 ms and watch the drop zone.
+  const r = await page.evaluate(async () => {
+    const folder = [...document.querySelectorAll('[role=tree] button')].find((b) => b.textContent.trim() === 'images');
+    const dt = new DataTransfer();
+    dt.items.add(new File(['x'], 'held.png', { type: 'image/png' }));
+    const opts = { bubbles: true, cancelable: true, dataTransfer: dt };
+    const banner = () => [...document.querySelectorAll('div')].some((d) => d.textContent === 'Drop files here — onto a folder to put them inside it');
+    const highlighted = () => !!folder.parentElement?.className.includes('outline-accent');
+    const topBefore = folder.getBoundingClientRect().top;
+    folder.dispatchEvent(new DragEvent('dragenter', opts));
+    const ticks = [];
+    for (let t = 0; t < 3000; t += 400) {
+      folder.dispatchEvent(new DragEvent('dragover', opts));
+      await new Promise((res) => setTimeout(res, 400));
+      ticks.push({ banner: banner(), highlighted: highlighted(), top: folder.getBoundingClientRect().top });
+    }
+    folder.dispatchEvent(new DragEvent('dragleave', { ...opts, relatedTarget: null }));
+    await new Promise((res) => setTimeout(res, 50));
+    return { topBefore, ticks, bannerAfter: banner() };
+  });
+  assert(r.ticks.every((x) => x.banner), `drop zone switched off mid-drag: ${JSON.stringify(r.ticks.map((x) => x.banner))}`);
+  assert(r.ticks.every((x) => x.highlighted), `folder highlight blinked: ${JSON.stringify(r.ticks.map((x) => x.highlighted))}`);
+  assert(r.ticks.every((x) => Math.abs(x.top - r.topBefore) < 0.5), `the list moved when the drag started (${r.topBefore} → ${r.ticks.map((x) => x.top)})`);
+  assert(!r.bannerAfter, 'drop zone still shown after the drag left the window');
+});
+
 await step('theme switch to light and back', async () => {
   await page.evaluate(() => window.__TEXBROWSER__.actions.setTheme('light'));
   assert((await page.evaluate(() => document.documentElement.dataset.theme)) === 'light', 'not light');
