@@ -43,6 +43,17 @@ describe('templates', () => {
     expect(uni).toContain('\\RequirePackage[safe]{tipa}');
   });
 
+  it('Elsevier templates share the v3.4 class and styles; each has its own citation style', async () => {
+    for (const [id, option] of [['elsevier', '[preprint,12pt]'], ['elsevier-harv', '[preprint,12pt,authoryear]']]) {
+      const files = await templateFiles(id);
+      const text = (p: string) => files.find((f) => f.path === p)?.text;
+      expect(text('elsarticle.cls'), id).toContain('\\def\\RCSversion{3.4}');
+      for (const bst of ['elsarticle-num.bst', 'elsarticle-harv.bst', 'elsarticle-num-names.bst']) expect(text(bst), `${id}: ${bst}`).toBeTruthy();
+      expect(text('main.tex'), id).toContain(`\\documentclass${option}{elsarticle}`);
+      expect(files.filter((f) => f.path === 'main.tex')).toHaveLength(1);
+    }
+  });
+
   it('decodes data: URLs', () => {
     expect(Array.from(dataUrlBytes('data:application/pdf;base64,JVBERg=='))).toEqual([37, 80, 68, 70]);
     expect(new TextDecoder().decode(dataUrlBytes('data:text/plain,a%20b'))).toBe('a b');

@@ -21,6 +21,8 @@ export interface TemplateInfo {
   tags: string[];
   /** Images generated at creation time: path → chart title. */
   images?: Record<string, string>;
+  /** Also take the files of this template folder (this template's own files win). */
+  shares?: string;
 }
 
 export const TEMPLATES: TemplateInfo[] = [
@@ -34,6 +36,10 @@ export const TEMPLATES: TemplateInfo[] = [
     images: { 'figures/results.png': 'Accuracy by method' } },
   { id: 'mdpi', name: 'MDPI journal article', emoji: '📰', engine: 'pdftex', mainFile: 'main.tex', tags: ['Academic', 'Journal'],
     description: 'Official MDPI manuscript template (APA). Set your journal in \\documentclass.' },
+  { id: 'elsevier', name: 'Elsevier (numbered)', emoji: '📘', engine: 'pdftex', mainFile: 'main.tex', tags: ['Academic', 'Journal'],
+    description: 'Elsevier’s elsarticle class (v3.4). Citations look like [1].' },
+  { id: 'elsevier-harv', name: 'Elsevier (author–year)', emoji: '📙', engine: 'pdftex', mainFile: 'main.tex', tags: ['Academic', 'Journal'],
+    description: 'Elsevier’s elsarticle class (v3.4). Citations look like (Lamport, 1994).', shares: 'elsevier' },
   { id: 'thesis', name: 'Thesis / report', emoji: '🎓', engine: 'pdftex', mainFile: 'main.tex', tags: ['Academic', 'Multi-file'],
     description: 'Title page, front matter, chapters in separate files, appendix, bibliography.' },
   { id: 'beamer', name: 'Beamer slides', emoji: '📽️', engine: 'pdftex', mainFile: 'main.tex', tags: ['Presentation'],
@@ -110,7 +116,14 @@ export async function drawSampleChart(title: string): Promise<Uint8Array> {
 
 export async function templateFiles(id: string): Promise<{ path: string; text?: string; data?: Uint8Array }[]> {
   const t = TEMPLATES.find((x) => x.id === id) ?? TEMPLATES[1];
-  const [texts, binaries] = await Promise.all([loadFiles(TEXT, t.id), loadFiles(BINARY, t.id)]);
+  const ids = t.shares ? [t.shares, t.id] : [t.id];
+  const load = async (loaders: typeof TEXT) => {
+    // Later folders win: a template's own files replace the shared ones of the same path.
+    const merged = new Map<string, string>();
+    for (const id of ids) for (const [path, v] of await loadFiles(loaders, id)) merged.set(path, v);
+    return [...merged];
+  };
+  const [texts, binaries] = await Promise.all([load(TEXT), load(BINARY)]);
   const files: { path: string; text?: string; data?: Uint8Array }[] = [
     ...texts.map(([path, text]) => ({ path, text })),
     ...binaries.map(([path, url]) => ({ path, data: dataUrlBytes(url) })),

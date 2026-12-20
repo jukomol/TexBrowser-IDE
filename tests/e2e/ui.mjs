@@ -299,6 +299,18 @@ await step('XeLaTeX template compiles', async () => {
   assert(s.status !== 'failed' && s.pdf > 3000, `xelatex status ${s.status}: ${s.diags.filter((d) => d.severity === 'error').map((d) => d.message).join('; ')}`);
 });
 
+await step('Elsevier author–year template compiles with its own v3.4 class', async () => {
+  const t = await lastCompiledAt();
+  await page.evaluate(() => window.__TEXBROWSER__.actions.createProject('Elsevier test', 'elsevier-harv'));
+  const s = await waitCompiled(t);
+  const errs = s.diags.filter((d) => d.severity === 'error').map((d) => d.message);
+  assert(s.status !== 'failed' && !errs.length && s.pdf > 50000, `elsevier status ${s.status}: ${errs.join('; ')}`);
+  const paths = await page.evaluate(() => window.__TEXBROWSER__.actions.workspace().paths());
+  for (const f of ['main.tex', 'elsarticle.cls', 'elsarticle-harv.bst', 'elsarticle-num.bst']) assert(paths.includes(f), `missing ${f}: ${paths}`);
+  const log = await page.evaluate(() => window.__TEXBROWSER__.store.getState().compile.result?.log ?? '');
+  assert(log.includes('2024/04/04, 3.4'), 'not compiled with the template’s elsarticle 3.4');
+});
+
 await step('MDPI journal template compiles with its class, logos and APA references', async () => {
   const t = await lastCompiledAt();
   await page.evaluate(() => window.__TEXBROWSER__.actions.createProject('MDPI test', 'mdpi'));
