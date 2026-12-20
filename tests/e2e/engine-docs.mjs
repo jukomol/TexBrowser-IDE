@@ -21,6 +21,9 @@ function templateProject(id) {
 }
 
 const MDPI = templateProject('mdpi');
+// The author–year Elsevier card takes the class and styles from the numbered one (`shares`).
+const ELSEVIER = templateProject('elsevier');
+const ELSEVIER_HARV = { files: { ...ELSEVIER.files, ...templateProject('elsevier-harv').files }, binary: {} };
 /** The MDPI template switched to a numbered journal, citing from an external .bib file. */
 const mdpiWithBibtex = () => {
   const tex = MDPI.files['main.tex'];
@@ -386,6 +389,18 @@ showpage
 `).toString('base64'),
     },
     expect: { status: ['success', 'warnings'], noUnresolved: true, logIncludes: ['<use figures/plot-eps-converted-to.pdf>'], logExcludes: ['not found', 'Unknown graphics extension'] },
+  },
+  // Elsevier's elsarticle v3.4 (the class generated from the bundle's .dtx ships in the
+  // project, newer than the shelf's 3.3), numbered and author–year.
+  elsevier: {
+    engine: 'pdftex',
+    files: ELSEVIER.files,
+    expect: { status: ['success', 'warnings'], noUnresolved: true, logIncludes: ['2024/04/04, 3.4', 'example-image-a.pdf'], logExcludes: ['not found', 'multiply defined', 'Citation'] },
+  },
+  'elsevier-harv': {
+    engine: 'pdftex',
+    files: ELSEVIER_HARV.files,
+    expect: { status: ['success', 'warnings'], noUnresolved: true, logIncludes: ['2024/04/04, 3.4'], logExcludes: ['not found', 'multiply defined', 'Citation'] },
   },
   lualatex: {
     engine: 'luatex',
