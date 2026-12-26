@@ -39,6 +39,22 @@ export const SHELF_CACHE = 'texbrowser-shelf-v1';
 
 export const normaliseFontName = (s: string) => s.toLowerCase().replace(/[\s_-]+/g, '');
 
+/**
+ * babel options whose definition file has another name (babel.sty, \bbl@try@load@lang).
+ * babel's error names only the option, so the real file name never shows up in the log.
+ */
+const BABEL_ALIASES: Record<string, string> = {
+  hungarian: 'magyar',
+  lowersorbian: 'lsorbian',
+  northernsami: 'samin',
+  nynorsk: 'norsk',
+  polutonikogreek: 'greek',
+  russian: 'russianb',
+  scottishgaelic: 'scottish',
+  ukrainian: 'ukraineb',
+  uppersorbian: 'usorbian',
+};
+
 export class PackageShelf {
   readonly mounted = new Set<number>();
   overlayMounted = false;
@@ -76,7 +92,10 @@ export class PackageShelf {
   }
 
   resolveFile(name: string): number | undefined {
-    return this.files.get(name) ?? this.lower.get(name.toLowerCase());
+    const id = this.files.get(name) ?? this.lower.get(name.toLowerCase());
+    if (id !== undefined || !name.endsWith('.ldf')) return id;
+    const alias = BABEL_ALIASES[name.slice(0, -4)];
+    return alias ? this.files.get(`${alias}.ldf`) : undefined;
   }
 
   resolveFont(name: string): number | undefined {

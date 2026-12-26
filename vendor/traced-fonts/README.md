@@ -17,7 +17,11 @@ into the shelf's `pdftex.map`.
 | --- | --- | --- | --- |
 | `bbm` | 42 (`bbm*`, `bbmss*`, `bbmtt*`, …) | `\mathbbm`, `\mathbbmss`, `\mathbbmtt` (bbm package; loaded by MDPI's `mdpi.cls`) | © 1993 Gilles F. Robert: “You may freely use, modify and/or distribute this file.” |
 
-To regenerate (output is reproducible byte for byte):
+The folder also holds the metrics (`fonts/tfm/public/lh`) of the T2A-encoded Cyrillic LH fonts, which TeX Live
+normally generates with METAFONT on first use; the glyphs come from cm-super. They are made by
+[`scripts/make-lh-tfm.sh`](../../scripts/make-lh-tfm.sh) from the `lh` package (LPPL).
+
+To regenerate the traced fonts (output is reproducible byte for byte):
 
 ```bash
 sudo apt-get install mftrace potrace fontforge python3-fontforge t1utils

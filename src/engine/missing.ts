@@ -26,6 +26,8 @@ const withTexExt = (name: string) => (/\.[A-Za-z0-9]+$/.test(name) ? [name] : [`
 const FILE_RULES: Rule[] = [
   // ! LaTeX Error: File `tikz.sty' not found.
   [/LaTeX Error: File [`']([^'`]+)' not found/g, (m) => withTexExt(m[1])],
+  // ! Package fontenc Error: Encoding file `t2aenc.def' not found. (the log wraps lines, even inside "Encoding")
+  [/file [`'](\w+enc\.def)'\s+not\s+found/g, (m) => [m[1]]],
   // ! I can't find file `foo'.
   [/I can't find file [`']([^'`]+)'/g, (m) => withTexExt(m[1])],
   // ! Font \T1/cmr/m/n/10=ecrm1000 at 10pt not loadable: Metric (TFM) file not found.

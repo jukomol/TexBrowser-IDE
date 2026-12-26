@@ -97,3 +97,7 @@ With 30 papers the interval is about +/-17 points at worst, so the pilot support
   `results/pilot.md`.
 - **2026-12-26, order of runs.** Six papers ran first to check the harness; all 58 used the same benchmark code. The rule
   "first 30 eligible in draw order" was fixed after those six results were known but before the others were.
+- **2026-12-26, desktop reference corrected.** The desktop arm lacked Ubuntu's `lmodern` package, which a normal TeX Live
+  has. Three papers were wrongly excluded (`lmodern.sty` not found) and one (1910.02736) was wrongly scored as a visual
+  difference. `lmodern`, the language collections and the games, music, pstricks and formats collections are now
+  installed, so the set of eligible papers changes. The original pilot numbers stay as they were reported.

@@ -42,6 +42,9 @@ function fingerprint(data: string | Uint8Array): string {
   return `${data.length}:${(h >>> 0).toString(36)}`;
 }
 
+/** Where formats with every language's hyphenation patterns are built (see languageFormat). */
+const FORMAT_DIR = '/tmp/texbrowser-formats';
+
 const dirname = (p: string) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
 const basename = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 
@@ -73,6 +76,7 @@ export class TexCompiler {
       this.shelf.overlayMounted = false;
     }
     this.fontMap = null;
+    this.formats.clear();
   }
 
   /** pdftex.map as TFM name → font files (Type 1 fonts, encodings); parsed once per overlay. */
@@ -285,6 +289,34 @@ export class TexCompiler {
 
   // -------------------------------------------------------------------------
 
+  /** Formats built by languageFormat, by engine; null when building failed. */
+  private formats = new Map<TexEngine, string | null>();
+
+  /**
+   * TeX loads hyphenation patterns only while building a format, and the engine's
+   * formats know English alone. When babel or polyglossia reports missing patterns,
+   * build a format with all of them, once per session (a few seconds). Returns
+   * whether a new format is ready, i.e. whether the document should be run again.
+   */
+  private async languageFormat(engine: TexEngine, cwd: string, run: (cmd: string[], label?: string) => number): Promise<boolean> {
+    if (this.formats.has(engine) || engine === 'luatex') return false;
+    this.formats.set(engine, null);
+    // loadhyph-fr.tex stands for the whole hyph-utf8 bundle; the others are separate packages.
+    const list = this.host.readText(`${SHELF_ROOT}/tex/generic/config/language.dat`);
+    if (!list) return false;
+    const patterns = [...list.matchAll(/^[^=%\s]\S*\s+(\S+)/gm)].map((m) => (m[1].endsWith('.tex') ? m[1] : `${m[1]}.tex`));
+    await this.resolve(patterns, [], true);
+    const name = engine === 'xetex' ? 'xelatex' : 'pdflatex';
+    this.host.chdir(FORMAT_DIR);
+    // The engine's own setup: e-TeX mode (*), and for pdfTeX the usual 8-bit output table.
+    run([name, '-ini', '-interaction=nonstopmode', `-jobname=${name}`, ...(engine === 'xetex' ? ['-etex'] : ['-translate-file=cp227.tcx']), engine === 'xetex' ? `${name}.ini` : `*${name}.ini`], 'hyphenation patterns (once)');
+    this.host.chdir(cwd);
+    const fmt = `${FORMAT_DIR}/${name}.fmt`;
+    if (!this.host.exists(fmt)) return false;
+    this.formats.set(engine, fmt);
+    return true;
+  }
+
   private texCommand(engine: TexEngine, main: string, req: CompileRequest): string[] {
     // -no-shell-escape is essential: with restricted shell escape enabled, XeTeX
     // tries to spawn a shell during start-up and blocks forever inside WebAssembly.
@@ -295,11 +327,11 @@ export class TexCompiler {
     if (req.haltOnError) common.push('-halt-on-error');
     switch (engine) {
       case 'xetex':
-        return ['xelatex', ...common, '-no-pdf', '-fmt', this.manifest.fmt.xetex, main];
+        return ['xelatex', ...common, '-no-pdf', '-fmt', this.formats.get(engine) ?? this.manifest.fmt.xetex, main];
       case 'luatex':
         return ['luahblatex', ...common, '--nosocket', '-fmt', this.manifest.fmt.luahbtex, main];
       default:
-        return ['pdflatex', ...common, '-fmt', this.manifest.fmt.pdftex, main];
+        return ['pdflatex', ...common, '-fmt', this.formats.get(engine) ?? this.manifest.fmt.pdftex, main];
     }
   }
 
@@ -351,7 +383,7 @@ export class TexCompiler {
     }
 
     host.chdir(cwd);
-    const texCmd = this.texCommand(req.engine, mainName, req);
+    let texCmd = this.texCommand(req.engine, mainName, req);
 
     let lastRun = { exitCode: 0, stdout: '', stderr: '', ms: 0 };
     const run = (cmd: string[], label = cmd[0]): number => {
@@ -421,6 +453,12 @@ export class TexCompiler {
             continue;
           }
         }
+      }
+
+      if (req.useShelf && /No hyphenation patterns|hyphenation=?\s+patterns missing/i.test(log) && (await this.languageFormat(req.engine, cwd, run))) {
+        texCmd = this.texCommand(req.engine, mainName, req);
+        passes--;
+        continue;
       }
 
       const pdfMade = req.engine === 'xetex' ? host.exists(out('xdv')) : host.exists(out('pdf'));

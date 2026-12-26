@@ -23,12 +23,16 @@
  *   node scripts/build-shelf.mjs \
  *     --texmf /usr/share/texlive/texmf-dist --texmf /usr/share/texmf \
  *     --map /var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map \
+ *     --language-dat /var/lib/texmf/tex/generic/config/language.dat \
  *     --label "TeX Live 2023 (Ubuntu 24.04)" [--budget-mb 750] [--out public/shelf] \
- *     [--extra-texmf <dir> --extra-packages scripts/shelf-extra-packages.txt]
+ *     [--extra-texmf <dir> --extra-packages scripts/shelf-extra-packages.txt --extra-max-mb 10]
  *
  * --extra-texmf adds a tree (e.g. an unpacked texlive-fonts-extra, 1.7 GB) from
  * which only the listed packages — plus whatever they require from that same
  * tree — are shelved, keeping the site under the 1 GB GitHub Pages limit.
+ * --language-dat lists the hyphenation patterns; the worker builds a format with them
+ * when a document is not in English (see src/engine/compiler.ts).
+ * --extra-max-mb adds every other package of that tree up to this size (uncompressed).
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -47,7 +51,7 @@ function readList(arg) {
 }
 
 function parseArgs(argv) {
-  const a = { texmf: [], map: [], engine: path.join(ROOT, 'public', 'engine'), out: path.join(ROOT, 'public', 'shelf'), label: 'TeX Live', budgetMb: 750, exclude: [], extraTexmf: [], extraPackages: [] };
+  const a = { texmf: [], map: [], engine: path.join(ROOT, 'public', 'engine'), out: path.join(ROOT, 'public', 'shelf'), label: 'TeX Live', budgetMb: 750, exclude: [], extraTexmf: [], extraPackages: [], extraMaxMb: 0, languageDat: null };
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i];
     const v = () => argv[++i];
@@ -59,6 +63,8 @@ function parseArgs(argv) {
     else if (k === '--budget-mb') a.budgetMb = Number(v());
     else if (k === '--exclude') a.exclude.push(v());
     else if (k === '--extra-texmf') a.extraTexmf.push(path.resolve(v()));
+    else if (k === '--language-dat') a.languageDat = path.resolve(v());
+    else if (k === '--extra-max-mb') a.extraMaxMb = Number(v());
     else if (k === '--extra-packages') a.extraPackages.push(...readList(v()));
     else throw new Error(`Unknown argument ${k}`);
   }
@@ -177,7 +183,7 @@ function familyOf(rel) {
  * chains into other packages of the same trees. Returns the files and the
  * pdfTeX/dvips map files of the chosen packages (merged into the overlay map).
  */
-function selectExtra(roots, wanted, excludes, isAvailable) {
+function selectExtra(roots, wanted, maxBytes, excludes, isAvailable) {
   const byFamily = new Map(); // family → files
   const ownerOf = new Map(); // basename → family
   for (const root of roots) {
@@ -193,7 +199,8 @@ function selectExtra(roots, wanted, excludes, isAvailable) {
   }
   const chosen = new Set();
   const missing = [];
-  const queue = [...wanted];
+  const small = [...byFamily].filter(([, files]) => files.reduce((s, f) => s + f.size, 0) <= maxBytes).map(([fam]) => fam);
+  const queue = [...wanted, ...small.sort()];
   while (queue.length) {
     const fam = queue.shift();
     if (chosen.has(fam)) continue;
@@ -286,7 +293,7 @@ function main() {
     // Anything the main trees or the engine already have is not pulled from the extras.
     const mainNames = new Set();
     for (const root of args.texmf) for (const f of walk(root)) mainNames.add(f.rel.slice(f.rel.lastIndexOf('/') + 1));
-    const extra = selectExtra(args.extraTexmf, args.extraPackages, args.exclude, (n) => baseNames.has(n) || mainNames.has(n));
+    const extra = selectExtra(args.extraTexmf, args.extraPackages, args.extraMaxMb * 1048576, args.exclude, (n) => baseNames.has(n) || mainNames.has(n));
     console.log(`  + ${extra.families.length} packages from extra trees: ${extra.families.join(', ')}`);
     sources.push(extra.files);
     extraMaps = extra.maps;
@@ -369,6 +376,17 @@ function main() {
   const overlayEntries = [
     { path: 'fonts/map/pdftex/updmap/pdftex.map', data: new TextEncoder().encode(mergeMaps([...systemMaps, ...extraMaps, baseMap])) },
   ];
+  if (args.languageDat) {
+    // Keep only languages whose pattern files the browser will have: one missing file would abort the format.
+    let keep = true;
+    const lines = fs.readFileSync(args.languageDat, 'utf8').split('\n').filter((line) => {
+      const m = /^([^%=\s]\S*)\s+(\S+)/.exec(line);
+      if (m) keep = [m[2], `${m[2]}.tex`].some((n) => chosen.has(n) || baseNames.has(n));
+      return line.startsWith('=') || m ? keep : false; // "=synonym" lines belong to the language above
+    });
+    overlayEntries.push({ path: 'tex/generic/config/language.dat', data: new TextEncoder().encode(lines.join('\n') + '\n') });
+    console.log(`  hyphenation: ${lines.filter((l) => !l.startsWith('=')).length} pattern sets`);
+  }
   const overlayGz = zlib.gzipSync(createTar(overlayEntries), { level: 9 });
   const overlayFile = `b/overlay.${hash8(overlayGz)}.tgz`;
   fs.writeFileSync(path.join(args.out, overlayFile), overlayGz);

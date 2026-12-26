@@ -441,6 +441,44 @@ showpage
     files: { 'main.tex': String.raw`\documentclass{article}\usepackage{dsfont}\usepackage{bbold}\begin{document}$\mathds{1}\mathds{R}$ $\mathbb{1}\mathbb{R}$\end{document}` },
     expect: { status: ['success', 'warnings'], noUnresolved: true, fetchedIncludes: 'doublestroke', logExcludes: ['not found', 'Error'] },
   },
+  // A box declared at the end of the file, away from the origin: the figure must be cropped to it.
+  'eps-atend': {
+    engine: 'pdftex',
+    files: {
+      'main.tex': String.raw`\documentclass{article}\usepackage{graphicx}\begin{document}\includegraphics{fig}\setbox0\hbox{\includegraphics{fig}}\typeout{SIZE=\the\wd0 x\the\ht0.}\end{document}`,
+      'fig.eps': '%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: (atend)\n%%EndComments\n120 230 moveto 180 260 lineto stroke\nshowpage\n%%Trailer\n%%BoundingBox: 100 200 200 300\n%%EOF\n',
+    },
+    // 100 bp = 100.375 pt
+    expect: { status: ['success', 'warnings'], noUnresolved: true, logIncludes: ['SIZE=100.37'] },
+  },
+  // Hyphenation patterns exist only in a format; the engine's own knows English alone.
+  french: {
+    engine: 'pdftex',
+    files: { 'main.tex': String.raw`\documentclass{article}\usepackage[utf8]{inputenc}\usepackage[T1]{fontenc}\usepackage[french]{babel}\begin{document}Texte \showhyphens{gouvernements administratives}\end{document}` },
+    expect: { status: ['success', 'warnings'], noUnresolved: true, logIncludes: ['gou-ver-ne-ments'], logExcludes: ['No hyphenation patterns'] },
+  },
+  // russian → russianb.ldf, and the T2A metrics that TeX Live makes with METAFONT.
+  russian: {
+    engine: 'pdftex',
+    files: { 'main.tex': String.raw`\documentclass{article}\usepackage[utf8]{inputenc}\usepackage[T2A]{fontenc}\usepackage[russian]{babel}\begin{document}Международные \textbf{правительственные} \emph{организации}\end{document}` },
+    expect: { status: ['success', 'warnings'], noUnresolved: true, fetchedIncludes: 'lh', logExcludes: ['not found', 'Error', 'No hyphenation patterns'] },
+  },
+  'french-xelatex': {
+    engine: 'xetex',
+    files: { 'main.tex': String.raw`\documentclass{article}\usepackage{fontspec}\usepackage[french]{babel}\begin{document}Texte \showhyphens{gouvernements}\end{document}` },
+    expect: { status: ['success', 'warnings'], noUnresolved: true, logExcludes: ['No hyphenation patterns'] },
+  },
+  // Without Ubuntu's lmodern package on the shelf, the merged font map sent Latin Modern to mlmodern.
+  lmodern: {
+    engine: 'pdftex',
+    files: { 'main.tex': String.raw`\documentclass{article}\usepackage[T1]{fontenc}\usepackage{lmodern}\begin{document}Text \textbf{bold} $x^2$\end{document}` },
+    expect: { status: ['success', 'warnings'], noUnresolved: true, logIncludes: ['lmr10.pfb'], logExcludes: ['mlmr10', 'not found'] },
+  },
+  symbols: {
+    engine: 'pdftex',
+    files: { 'main.tex': String.raw`\documentclass{article}\usepackage{bbding}\usepackage{ccicons}\begin{document}\Checkmark\ \ccby\end{document}` },
+    expect: { status: ['success', 'warnings'], noUnresolved: true, fetchedIncludes: 'ccicons', logExcludes: ['not found', 'Error'] },
+  },
   lualatex: {
     engine: 'luatex',
     files: {
