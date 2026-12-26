@@ -93,5 +93,7 @@ With 30 papers the interval is about +/-17 points at worst, so the pilot support
   then fails on desktop too, so the paper is excluded instead of counting against TexBrowser. This hit one paper
   (2310.15232, guessed `aassymbols.tex`), drawn after the 30th eligible one, so the pilot result is unaffected. In the
   main study the desktop arm will choose the main file independently.
-- **2026-12-26, order of runs.** Six papers ran first to check the harness; all 52 used the same benchmark code. The rule
+- **2026-12-26, incomplete first analysis.** The pilot was first summarised with 6 of 58 papers missing; corrected in
+  `results/pilot.md`.
+- **2026-12-26, order of runs.** Six papers ran first to check the harness; all 58 used the same benchmark code. The rule
   "first 30 eligible in draw order" was fixed after those six results were known but before the others were.

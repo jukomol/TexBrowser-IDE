@@ -89,7 +89,10 @@ def main():
     with ThreadPoolExecutor(4) as ex:
         rows = list(ex.map(lambda i: judge(out / i, runs[i]), sorted(runs)))
     if len(sys.argv) > 3:
-        order = {s["id"]: s["draw"] for s in json.loads(pathlib.Path(sys.argv[2]).read_text())}
+        sample = json.loads(pathlib.Path(sys.argv[2]).read_text())
+        if missing := [s["id"] for s in sample if not s.get("excluded") and s["id"] not in runs]:
+            sys.exit(f"incomplete run, {len(missing)} papers missing: {', '.join(missing)}")
+        order = {s["id"]: s["draw"] for s in sample}
         rows.sort(key=lambda r: order[r["id"]])
         for r in [r for r in rows if r["outcome"] != "excluded"][int(sys.argv[3]):]:
             r["outcome"], r["reason"] = "unused", f'beyond the first {sys.argv[3]} eligible ({r["outcome"]})'

@@ -13,14 +13,18 @@ id,engine,outcome,reason,cold_ms,warm_ms,incremental_ms,native_ms,download_mb,da
 1911.00885,pdftex,match,,14573,6883,3593,5459,164.1,0,True,9,9,0,0.0,1.0
 1804.08735,pdftex,visual,,4542,863,370,4325,109.7,0,True,28,28,6,0.07665,0.9943
 1910.02736,pdftex,errors,I couldn't open database file biblio.bib,29260,18829,6567,4217,176.9,0,True,19,17,17,0.0774,0.9573
+2510.16412,pdftex,match,,11968,1310,579,1530,126.0,0,True,20,20,0,0.0,1.0
+2508.18100,pdftex,match,,22473,10257,3529,8281,185.3,0,True,13,13,0,0.0,1.0
 2305.06532,pdftex,errors,I couldn't open database file reg.bib,9854,4556,1112,4668,164.0,0,True,5,4,4,0.11992,0.8976
 2307.02762,pdftex,excluded,desktop: no PDF,4623,949,811,384,173.4,0,,,,,,
 1507.08043,pdftex,excluded,desktop: no PDF,3510,225,178,301,126.7,0,,,,,,
 2208.12245,pdftex,errors,I couldn't open database file opinion.bib.bib,15519,4705,1425,8744,173.8,0,True,17,16,6,0.03803,0.9604
+2511.15620,pdftex,fail,! LaTeX Error: File `ccicons.sty' not found.,10808,2077,2057,10756,176.1,0,True,,,,,
 2203.15540,pdftex,match,,49770,26059,8675,6623,168.0,0,True,13,13,0,0.00031,1.0
 2406.15617,pdftex,excluded,"desktop: I was expecting a `,' or a `}'---line 9 of file bibli.bib",17710,6887,2395,5969,148.2,0,,,,,,
 2505.07217,pdftex,match,,6793,1008,326,970,164.3,0,True,9,9,0,0.0,1.0
 1601.05322,pdftex,match,,19498,10813,4815,7083,174.6,0,True,33,33,0,0.0,1.0
+2410.09767,pdftex,match,,46618,31299,8178,25887,185.3,0,True,18,18,0,0.0,1.0
 2411.03944,pdftex,fail,! LaTeX Error: File `dsfont.sty' not found.,3027,267,221,1452,126.0,0,True,,,,,
 1602.03121,pdftex,errors,I couldn't open database file photz.bib,10017,7045,1618,2848,158.5,0,True,5,5,5,0.15092,0.934
 2408.06327,pdftex,visual,,52626,22434,7019,6171,184.4,0,True,40,40,7,0.0824,1.0
@@ -31,10 +35,10 @@ id,engine,outcome,reason,cold_ms,warm_ms,incremental_ms,native_ms,download_mb,da
 1705.03960,pdftex,match,,4659,2616,949,2400,125.8,0,True,34,34,0,0.0,1.0
 2502.06251,pdftex,match,,23175,9696,4905,3456,170.5,0,True,5,5,0,0.0,1.0
 1508.04475,pdftex,match,,4479,1155,627,1250,125.8,0,True,11,11,0,0.0,1.0
-2004.06317,pdftex,match,,9118,2969,843,1995,164.5,0,True,40,40,0,0.0,1.0
-2009.00665,pdftex,match,,11853,6287,1814,4492,174.3,0,True,33,33,0,0.0,1.0
-2302.04649,pdftex,fail,! LaTeX Error: File `dsfont.sty' not found.,5368,2021,1775,3166,173.6,0,True,,,,,
-2410.04899,pdftex,match,,8126,2467,1024,2147,175.5,0,True,9,9,0,0.0,1.0
+2004.06317,pdftex,unused,beyond the first 30 eligible (match),9118,2969,843,1995,164.5,0,True,40,40,0,0.0,1.0
+2009.00665,pdftex,unused,beyond the first 30 eligible (match),11853,6287,1814,4492,174.3,0,True,33,33,0,0.0,1.0
+2302.04649,pdftex,unused,beyond the first 30 eligible (fail),5368,2021,1775,3166,173.6,0,True,,,,,
+2410.04899,pdftex,unused,beyond the first 30 eligible (match),8126,2467,1024,2147,175.5,0,True,9,9,0,0.0,1.0
 2404.05996,pdftex,unused,beyond the first 30 eligible (fail),9709,1072,1238,3204,173.4,0,True,,,,,
 2310.15232,pdftex,excluded,desktop: no PDF,3012,294,238,354,126.0,1,,,,,,
 2407.10846,pdftex,unused,beyond the first 30 eligible (match),15978,6455,1867,6414,174.3,0,True,23,23,0,2e-05,1.0
@@ -42,6 +46,8 @@ id,engine,outcome,reason,cold_ms,warm_ms,incremental_ms,native_ms,download_mb,da
 2003.04978,pdftex,unused,beyond the first 30 eligible (match),31396,10301,4955,5545,175.0,0,True,15,15,0,0.00085,1.0
 1811.02858,pdftex,unused,beyond the first 30 eligible (match),2872,715,345,971,109.7,0,True,17,17,0,0.0,1.0
 2211.05249,pdftex,excluded,desktop: /usr/share/texlive/texmf-dist/tex/latex/hyperxmp/hyperxmp.sty:276: Package hype,89209,48765,15720,23032,181.5,0,,,,,,
+2508.20964,pdftex,unused,beyond the first 30 eligible (errors),42777,10046,2441,6789,165.7,0,True,83,81,38,0.1501,0.9859
+2507.12241,pdftex,unused,beyond the first 30 eligible (match),15879,17142,9536,5921,175.5,0,True,26,26,0,0.0,1.0
 2411.14552,pdftex,excluded,desktop: no PDF,8224,3371,1074,415,138.7,0,,,,,,
 2212.12269,pdftex,excluded,desktop: (There was 1 error message),13041,9202,2967,6035,165.4,0,,,,,,
 1805.00118,pdftex,unused,beyond the first 30 eligible (errors),33298,20811,5708,3614,174.6,0,True,31,27,18,0.13507,0.9197

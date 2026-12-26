@@ -60,7 +60,9 @@ async function runBrowser(id, outDir) {
       if (!mainFile) return { error: 'no main file' };
       const engine = detectEngine(imported.find((f) => f.path === mainFile)?.text ?? '');
       const damaged = imported.filter((f) => f.text?.includes('\ufffd')).map((f) => f.path);
-      const files = imported.map((f) => ({ path: f.path, data: f.text ?? f.data }));
+      const { encodeText } = await import('/src/utils/encoding.ts');
+      // As Workspace.compileFiles() does.
+      const files = imported.map((f) => ({ path: f.path, data: f.encoding ? encodeText(f.text, f.encoding) : (f.text ?? f.data) }));
       const go = async (clean) => {
         const t = performance.now();
         const res = await window.engine.compile({ files, mainFile, engine, bibtex: 'auto', makeindex: true, maxPasses: 5, haltOnError: false, synctex: true, clean, useShelf: true });

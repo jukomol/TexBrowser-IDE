@@ -1,0 +1,59 @@
+id,engine,outcome,reason,cold_ms,warm_ms,incremental_ms,native_ms,download_mb,damaged_files,control_ok,pages_native,pages_browser,pages_differing,worst_page,word_f1
+2504.06250,pdftex,visual,,23849,9317,2924,8401,179.2,0,True,57,57,1,0.00989,1.0
+1809.02634,pdftex,visual,,9336,2661,1309,5475,164.1,0,True,5,5,1,0.01219,1.0
+2307.16718,pdftex,match,,10535,3770,1139,2984,173.6,0,True,15,15,0,0.0,1.0
+2012.00459,pdftex,match,,27015,12362,4323,6581,185.1,0,True,15,15,0,0.0,1.0
+2511.17382,pdftex,match,,14992,11579,2469,7698,175.7,1,True,38,38,0,0.0,1.0
+2110.03999,pdftex,excluded,desktop: ./main.tex:134: Extra \fi.,31782,13055,4198,8261,178.0,0,,,,,,
+2308.04423,pdftex,excluded,desktop: no PDF,27607,9675,2989,760,177.2,0,,,,,,
+2010.08442,pdftex,visual,,20983,8442,2213,4816,173.9,0,True,41,41,1,0.01074,1.0
+2001.08123,pdftex,visual,,6804,1185,516,1723,109.8,0,True,9,9,4,0.13816,0.9977
+1505.07850,pdftex,match,,20292,6601,2020,5027,185.1,0,True,19,19,0,0.0,1.0
+2109.07739,pdftex,match,,59072,32590,9625,22982,185.1,0,True,37,37,0,0.0,1.0
+1911.00885,pdftex,match,,18513,8455,4950,6312,164.1,0,True,9,9,0,0.0,1.0
+1804.08735,pdftex,visual,,6301,1117,407,4876,109.7,0,True,28,28,6,0.07665,0.9943
+1910.02736,pdftex,visual,,26578,14320,6364,5140,176.9,0,True,19,19,19,0.04813,0.9999
+2510.16412,pdftex,match,,5809,1398,587,1850,126.0,0,True,20,20,0,0.0,1.0
+2508.18100,pdftex,match,,10001,3818,1255,3647,185.3,0,True,13,13,0,0.0,1.0
+2305.06532,pdftex,match,,9157,2483,1004,3383,164.0,0,True,5,5,0,0.00022,1.0
+2307.02762,pdftex,excluded,desktop: no PDF,40315,16894,5821,398,177.7,0,,,,,,
+1507.08043,pdftex,excluded,desktop: no PDF,5484,258,217,878,126.8,0,,,,,,
+2208.12245,pdftex,match,,13123,3114,1352,8529,173.8,0,True,17,17,0,0.0,1.0
+2511.15620,pdftex,fail,! LaTeX Error: File `ccicons.sty' not found.,9042,2224,2064,11194,176.2,0,True,,,,,
+2203.15540,pdftex,match,,52128,26539,7867,6726,168.1,0,True,13,13,0,0.00031,1.0
+2406.15617,pdftex,excluded,"desktop: I was expecting a `,' or a `}'---line 9 of file bibli.bib",18820,6402,2195,5000,148.2,0,,,,,,
+2505.07217,pdftex,match,,6718,875,308,988,164.3,0,True,9,9,0,0.0,1.0
+1601.05322,pdftex,match,,22330,12417,5683,7692,174.6,0,True,33,33,0,0.0,1.0
+2410.09767,pdftex,match,,48109,35084,8340,23727,185.3,0,True,18,18,0,0.0,1.0
+2411.03944,pdftex,match,,4524,1217,635,1444,126.0,0,True,7,7,0,0.0,1.0
+1602.03121,pdftex,match,,10634,5012,1611,2713,158.5,0,True,5,5,0,0.0,1.0
+2408.06327,pdftex,visual,,55652,23312,8386,7152,184.4,0,True,40,40,7,0.0824,1.0
+2409.01740,pdftex,match,,6895,2408,829,1947,135.4,0,True,8,8,0,0.0,1.0
+1901.04711,pdftex,excluded,desktop: /usr/share/texlive/texmf-dist/tex/latex/amsfonts/amssymb.sty:261: LaTeX Error: ,15149,4938,1984,5609,167.7,0,,,,,,
+2109.03125,pdftex,visual,,12429,3684,1572,1712,168.1,0,True,8,8,2,0.02476,1.0
+2107.05405,pdftex,match,,39724,23629,7253,13211,185.1,0,True,21,21,0,0.0,1.0
+1705.03960,pdftex,match,,7332,2725,1064,2985,125.8,0,True,34,34,0,0.0,1.0
+2502.06251,pdftex,match,,24566,9096,4252,2851,170.5,0,True,5,5,0,0.0,1.0
+1508.04475,pdftex,match,,6726,1298,607,1878,125.8,0,True,11,11,0,0.0,1.0
+2004.06317,pdftex,unused,beyond the first 30 eligible (match),8479,3542,1453,2188,164.5,0,True,40,40,0,0.0,1.0
+2009.00665,pdftex,unused,beyond the first 30 eligible (match),13987,8563,2269,5236,174.3,0,True,33,33,0,0.0,1.0
+2302.04649,pdftex,unused,beyond the first 30 eligible (match),13063,5736,3573,3070,173.6,0,True,23,23,0,0.0,1.0
+2410.04899,pdftex,unused,beyond the first 30 eligible (match),10084,2766,1600,2709,175.5,0,True,9,9,0,0.0,1.0
+2404.05996,pdftex,unused,beyond the first 30 eligible (fail),10862,968,1044,2830,173.4,0,True,,,,,
+2310.15232,pdftex,excluded,desktop: no PDF,3721,368,260,310,126.0,1,,,,,,
+2407.10846,pdftex,unused,beyond the first 30 eligible (match),14389,6398,1975,5897,174.3,0,True,23,23,0,2e-05,1.0
+1802.07111,pdftex,excluded,"desktop: ./pulsed_gun_v7.tex:116: LaTeX Error: Invalid UTF-8 byte ""92.",11319,2073,835,8641,148.3,0,,,,,,
+2003.04978,pdftex,unused,beyond the first 30 eligible (match),39682,13716,5716,6402,175.0,0,True,15,15,0,0.00085,1.0
+1811.02858,pdftex,unused,beyond the first 30 eligible (match),3471,707,354,1207,109.7,0,True,17,17,0,0.0,1.0
+2211.05249,pdftex,excluded,desktop: /usr/share/texlive/texmf-dist/tex/latex/hyperxmp/hyperxmp.sty:276: Package hype,74011,40181,13551,22482,181.5,0,,,,,,
+2508.20964,pdftex,unused,beyond the first 30 eligible (match),20902,8047,2198,6283,165.7,0,True,83,83,0,0.0,1.0
+2507.12241,pdftex,unused,beyond the first 30 eligible (match),11504,5757,2687,2697,175.5,0,True,26,26,0,0.0,1.0
+2411.14552,pdftex,excluded,desktop: no PDF,8353,2503,1165,556,138.7,0,,,,,,
+2212.12269,pdftex,excluded,desktop: (There was 1 error message),10272,6655,2881,5579,165.4,0,,,,,,
+1805.00118,pdftex,unused,beyond the first 30 eligible (match),34233,14762,4453,3181,174.6,0,True,31,31,0,0.0,1.0
+2401.07006,pdftex,unused,beyond the first 30 eligible (match),6241,2869,1122,2162,158.5,0,True,21,21,0,0.0,1.0
+2501.09016,pdftex,unused,beyond the first 30 eligible (visual),23079,11377,2516,6498,175.7,0,True,28,28,1,0.00132,1.0
+1810.11943,pdftex,unused,beyond the first 30 eligible (visual),61413,27128,11183,9989,185.3,1,True,15,15,2,0.00811,1.0
+2310.18648,pdftex,excluded,desktop: ---line 210 of file main.aux,22651,11511,3327,8174,158.7,0,,,,,,
+1902.09570,pdftex,unused,beyond the first 30 eligible (visual),22440,9459,2814,4728,175.7,0,True,35,35,5,0.00492,1.0
+2411.04056,pdftex,unused,beyond the first 30 eligible (match),10105,4535,1733,3535,175.9,0,True,9,9,0,0.0,1.0

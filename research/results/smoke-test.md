@@ -17,4 +17,4 @@ The IDE was tuned on the templates, so these numbers say nothing about real pape
    `.aux` has `\bibdata`; without the `.bib` it writes an empty `.bbl`, so the bibliography is lost and citations print
    as [?]. Desktop `latexmk` keeps the `.bbl`. arXiv sources often ship only the `.bbl`.
 
-Neither is fixed yet: the pilot runs on the unmodified software so that its rate is an honest baseline.
+Both were fixed after the pilot (see `pilot.md`). At the time of this test neither was: the pilot ran on the unmodified software so that its rate is an honest baseline.
