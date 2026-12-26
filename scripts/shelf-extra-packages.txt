@@ -58,3 +58,8 @@ academicons
 # with --extra-texmf), and join the TFMs in the same bbm bundle.
 bbm-macros
 bbm
+
+# Other blackboard bold alphabets common in papers: \mathds (dsfont) and \mathbb (bbold)
+doublestroke
+bbold
+bbold-type1

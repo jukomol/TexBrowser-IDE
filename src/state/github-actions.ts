@@ -5,6 +5,7 @@ import { ConflictError, GitHubClient, GitHubError, loadToken, parseRepoRef, save
 import { createSnapshot } from '../storage/history';
 import type { GitHubLink } from '../types';
 import { basename } from '../utils/paths';
+import { encodeText } from '../utils/encoding';
 import { KEEP } from './workspace';
 import { compile, createProjectFromFiles, workspace } from './actions';
 import { openDialog, setState, toast } from './store';
@@ -31,6 +32,7 @@ function projectFiles(): SyncFile[] {
     .filter((p) => basename(p) !== KEEP)
     .map((p) => {
       const f = ws.get(p)!;
+      if (f.encoding) return { path: p, data: encodeText(f.text ?? '', f.encoding) };
       return f.kind === 'text' ? { path: p, text: f.text ?? '' } : { path: p, data: f.data ?? new Uint8Array() };
     });
 }
@@ -119,7 +121,7 @@ export async function pullFromGitHub(localOnly?: 'replace' | 'merge'): Promise<v
   if (localOnly !== 'replace') {
     for (const p of onlyHere) {
       const f = ws.get(p)!;
-      merged.push(f.kind === 'text' ? { path: p, text: f.text } : { path: p, data: f.data });
+      merged.push(f.kind === 'text' ? { path: p, text: f.text, encoding: f.encoding } : { path: p, data: f.data });
     }
   }
   ws.replaceAll(merged);

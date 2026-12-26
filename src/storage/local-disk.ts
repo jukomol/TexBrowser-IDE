@@ -2,20 +2,22 @@
  * Local machine storage: download files / whole projects as .zip, and import
  * files, folders or .zip archives via the HTML5 File API.
  */
-import { unzipSync, zipSync, strToU8 } from 'fflate';
+import { unzipSync, zipSync } from 'fflate';
 import type { Workspace } from '../state/workspace';
 import { downloadBlob } from '../utils/misc';
 import { basename, normalisePath, isTextPath } from '../utils/paths';
+import { decodeText, encodeText, type LegacyEncoding } from '../utils/encoding';
 import { looksBinary } from '../state/workspace';
 
 export interface ImportedFile {
   path: string;
   text?: string;
+  encoding?: LegacyEncoding;
   data?: Uint8Array;
 }
 
-export function downloadText(path: string, text: string) {
-  downloadBlob(new Blob([text], { type: 'text/plain;charset=utf-8' }), basename(path));
+export function downloadText(path: string, text: string, encoding?: LegacyEncoding) {
+  downloadBlob(new Blob([encodeText(text, encoding) as BlobPart], { type: `text/plain;charset=${encoding ?? 'utf-8'}` }), basename(path));
 }
 
 export function downloadBytes(filename: string, data: Uint8Array, type = 'application/octet-stream') {
@@ -26,7 +28,7 @@ export function projectZip(ws: Workspace, pdf?: Uint8Array | null): Uint8Array {
   const entries: Record<string, Uint8Array> = {};
   for (const p of ws.paths()) {
     const f = ws.get(p)!;
-    entries[p] = f.kind === 'text' ? strToU8(f.text ?? '') : (f.data ?? new Uint8Array());
+    entries[p] = f.kind === 'text' ? encodeText(f.text ?? '', f.encoding) : (f.data ?? new Uint8Array());
   }
   if (pdf) entries[`${ws.project.mainFile.replace(/\.tex$/, '')}.pdf`] = pdf;
   return zipSync(entries, { level: 6 });
@@ -38,7 +40,7 @@ export function downloadProjectZip(ws: Workspace, pdf?: Uint8Array | null) {
 }
 
 function decode(path: string, data: Uint8Array): ImportedFile {
-  if (isTextPath(path) && !looksBinary(data)) return { path, text: new TextDecoder().decode(data) };
+  if (isTextPath(path) && !looksBinary(data)) return { path, ...decodeText(data) };
   return { path, data };
 }
 

@@ -14,6 +14,7 @@
  * Gists are supported too (flat namespace, so paths are encoded and a small
  * manifest restores folders and binary files).
  */
+import { decodeText, type LegacyEncoding } from '../utils/encoding';
 import type { GitHubLink } from '../types';
 import { base64ToBytes, bytesToBase64, sha1Hex } from '../utils/misc';
 import { isTextPath, normalisePath } from '../utils/paths';
@@ -45,6 +46,8 @@ export interface RepoSummary {
 export interface SyncFile {
   path: string;
   text?: string;
+  /** Set on pulled files that are not UTF-8; to push one, pass its bytes as `data`. */
+  encoding?: LegacyEncoding;
   data?: Uint8Array;
 }
 
@@ -77,7 +80,7 @@ export async function gitBlobSha(content: Uint8Array): Promise<string> {
 }
 
 function decodeFile(path: string, bytes: Uint8Array): SyncFile {
-  return isTextPath(path) && !looksBinary(bytes) ? { path, text: new TextDecoder().decode(bytes) } : { path, data: bytes };
+  return isTextPath(path) && !looksBinary(bytes) ? { path, ...decodeText(bytes) } : { path, data: bytes };
 }
 
 async function mapLimit<T, R>(items: T[], limit: number, fn: (x: T) => Promise<R>): Promise<R[]> {
@@ -349,7 +352,7 @@ export class GitHubClient {
       const path = normalisePath(m.path);
       if (!path) continue;
       const content = await contentOf(f);
-      files.push(m.binary ? { path, data: base64ToBytes(content) } : { path, text: content === ' ' ? '' : content });
+      files.push(m.binary ? decodeFile(path, base64ToBytes(content)) : { path, text: content === ' ' ? '' : content });
     }
     return { files, url: g.html_url, description: g.description };
   }

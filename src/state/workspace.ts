@@ -10,6 +10,7 @@ import * as store from '../storage/db';
 import type { FileKind, ProjectMeta, StoredFile } from '../types';
 import type { CompileFile, TexEngine } from '../engine/protocol';
 import { basename, dirname, isTextPath, normalisePath } from '../utils/paths';
+import { decodeText, encodeText, type LegacyEncoding } from '../utils/encoding';
 import { debounce, uid } from '../utils/misc';
 import { templateFiles, TEMPLATES } from '../templates';
 
@@ -17,6 +18,7 @@ export interface MemFile {
   path: string;
   kind: FileKind;
   text?: string;
+  encoding?: LegacyEncoding;
   data?: Uint8Array;
   updatedAt: number;
 }
@@ -41,7 +43,7 @@ export class Workspace {
     if (!meta) throw new Error('Project not found');
     const ws = new Workspace(meta);
     for (const f of await store.listFiles(projectId)) {
-      ws.files.set(f.path, { path: f.path, kind: f.kind, text: f.text, data: f.data, updatedAt: f.updatedAt });
+      ws.files.set(f.path, { path: f.path, kind: f.kind, text: f.text, encoding: f.encoding, data: f.data, updatedAt: f.updatedAt });
     }
     if (!ws.files.has(meta.mainFile)) {
       const tex = [...ws.files.keys()].find((p) => p.endsWith('.tex'));
@@ -54,11 +56,11 @@ export class Workspace {
   static async create(
     name: string,
     templateId: string,
-    explicit?: { path: string; text?: string; data?: Uint8Array }[],
+    explicit?: { path: string; text?: string; encoding?: LegacyEncoding; data?: Uint8Array }[],
     opts: { mainFile?: string; engine?: TexEngine } = {},
   ): Promise<ProjectMeta> {
     const tpl = TEMPLATES.find((t) => t.id === templateId);
-    const files = explicit ?? (await templateFiles(templateId));
+    const files: NonNullable<typeof explicit> = explicit ?? (await templateFiles(templateId));
     const now = Date.now();
     const mainFile =
       opts.mainFile ??
@@ -83,6 +85,7 @@ export class Workspace {
         path: f.path,
         kind: f.text !== undefined ? 'text' : 'binary',
         text: f.text,
+        encoding: f.encoding,
         data: f.data,
         updatedAt: now,
       })),
@@ -121,7 +124,7 @@ export class Workspace {
     const records: StoredFile[] = [];
     for (const p of dirty) {
       const f = this.files.get(p);
-      if (f) records.push({ projectId: this.project.id, path: f.path, kind: f.kind, text: f.text, data: f.data, updatedAt: f.updatedAt });
+      if (f) records.push({ projectId: this.project.id, path: f.path, kind: f.kind, text: f.text, encoding: f.encoding, data: f.data, updatedAt: f.updatedAt });
     }
     await store.putFiles(records);
     await store.deleteFiles(this.project.id, deleted);
@@ -180,7 +183,7 @@ export class Workspace {
     const out: CompileFile[] = [];
     for (const f of this.files.values()) {
       if (basename(f.path) === KEEP) continue;
-      if (f.kind === 'text') out.push({ path: f.path, data: f.text ?? '' });
+      if (f.kind === 'text') out.push({ path: f.path, data: f.encoding ? encodeText(f.text ?? '', f.encoding) : (f.text ?? '') });
       else if (f.data) out.push({ path: f.path, data: f.data });
     }
     return out;
@@ -191,18 +194,18 @@ export class Workspace {
   setText(path: string, text: string) {
     const f = this.files.get(path);
     if (f && f.kind === 'text' && f.text === text) return;
-    this.files.set(path, { path, kind: 'text', text, updatedAt: Date.now() });
+    this.files.set(path, { path, kind: 'text', text, encoding: f?.encoding, updatedAt: Date.now() });
     this.touch(path);
     this.emit(f ? 'content' : 'tree', path);
   }
 
-  writeFile(path: string, content: string | Uint8Array): string {
+  writeFile(path: string, content: string | Uint8Array, encoding?: LegacyEncoding): string {
     const p = normalisePath(path);
     if (!p) throw new Error(`Invalid file name: ${path}`);
     const existed = this.files.has(p);
-    if (typeof content === 'string') this.files.set(p, { path: p, kind: 'text', text: content, updatedAt: Date.now() });
+    if (typeof content === 'string') this.files.set(p, { path: p, kind: 'text', text: content, encoding, updatedAt: Date.now() });
     else if (isTextPath(p) && !looksBinary(content)) {
-      this.files.set(p, { path: p, kind: 'text', text: new TextDecoder().decode(content), updatedAt: Date.now() });
+      this.files.set(p, { path: p, kind: 'text', ...decodeText(content), updatedAt: Date.now() });
     } else this.files.set(p, { path: p, kind: 'binary', data: content, updatedAt: Date.now() });
     this.removeKeep(dirname(p));
     this.touch(p);
@@ -285,13 +288,13 @@ export class Workspace {
   }
 
   /** Replace every file (snapshot restore / pull). */
-  replaceAll(files: { path: string; text?: string; data?: Uint8Array }[]) {
+  replaceAll(files: { path: string; text?: string; encoding?: LegacyEncoding; data?: Uint8Array }[]) {
     for (const p of this.files.keys()) this.deleted.add(p);
     this.files.clear();
     this.dirty.clear();
     for (const f of files) {
       const kind: FileKind = f.text !== undefined ? 'text' : 'binary';
-      this.files.set(f.path, { path: f.path, kind, text: f.text, data: f.data, updatedAt: Date.now() });
+      this.files.set(f.path, { path: f.path, kind, text: f.text, encoding: f.encoding, data: f.data, updatedAt: Date.now() });
       this.deleted.delete(f.path);
       this.dirty.add(f.path);
     }

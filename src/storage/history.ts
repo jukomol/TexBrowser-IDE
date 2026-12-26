@@ -6,6 +6,7 @@
 import * as store from './db';
 import type { Snapshot } from '../types';
 import type { Workspace } from '../state/workspace';
+import type { LegacyEncoding } from '../utils/encoding';
 import { sha256Hex, uid } from '../utils/misc';
 
 const MAX_AUTO = 40;
@@ -25,7 +26,7 @@ export async function createSnapshot(ws: Workspace, label: string, auto: boolean
   const files: Snapshot['files'] = [];
   for (const p of ws.paths()) {
     const f = ws.get(p)!;
-    if (f.kind === 'text') files.push({ path: p, kind: 'text', text: f.text ?? '' });
+    if (f.kind === 'text') files.push({ path: p, kind: 'text', text: f.text ?? '', encoding: f.encoding });
     else if (f.data) {
       const hash = await sha256Hex(f.data);
       await store.putBlob(hash, f.data);
@@ -41,10 +42,10 @@ export async function createSnapshot(ws: Workspace, label: string, auto: boolean
   return snap;
 }
 
-export async function snapshotFiles(snap: Snapshot): Promise<{ path: string; text?: string; data?: Uint8Array }[]> {
-  const out: { path: string; text?: string; data?: Uint8Array }[] = [];
+export async function snapshotFiles(snap: Snapshot): Promise<{ path: string; text?: string; encoding?: LegacyEncoding; data?: Uint8Array }[]> {
+  const out: { path: string; text?: string; encoding?: LegacyEncoding; data?: Uint8Array }[] = [];
   for (const f of snap.files) {
-    if (f.kind === 'text') out.push({ path: f.path, text: f.text ?? '' });
+    if (f.kind === 'text') out.push({ path: f.path, text: f.text ?? '', encoding: f.encoding });
     else if (f.blob) {
       const data = await store.getBlob(f.blob);
       if (data) out.push({ path: f.path, data });

@@ -19,6 +19,7 @@ import type { EngineDataPackage, EngineManifest } from './manifest';
 import { EPS_GRAPHICS_CFG, epsOutputPath, epsToPdf } from './eps';
 import { findMissing } from './missing';
 import { scanSources } from './scan';
+import { decodeText, encodeText } from '../utils/encoding';
 import type { PackageShelf } from './shelf';
 import type { CompileRequest, CompileResult, CompileStep, Progress, TexEngine } from './protocol';
 
@@ -268,6 +269,20 @@ export class TexCompiler {
     return { mounted, unresolved };
   }
 
+  /**
+   * A .bbl that came with the project must stand when BibTeX cannot rebuild it: arXiv
+   * and journal sources often ship the .bbl without the .bib, and BibTeX would replace
+   * it with an empty one. Same rule as latexmk: run BibTeX only if every database
+   * exists. Returns the first one that does not, or null when BibTeX should run.
+   */
+  private missingDatabase(aux: string, req: CompileRequest, cwd: string, bbl: string): string | null {
+    if (req.bibtex === 'always') return null;
+    if (!req.files.some((f) => `${PROJECT_ROOT}/${f.path.replace(/^\/+/, '')}` === bbl)) return null;
+    const inTexLive = (n: string) =>
+      this.manifest.packages.some((p) => p.provides.includes(n)) || (req.useShelf && this.shelf?.resolveFile(n) !== undefined);
+    return bibDatabases(aux).find((n) => !this.host.exists(`${cwd}/${n}`) && !inTexLive(basename(n))) ?? null;
+  }
+
   // -------------------------------------------------------------------------
 
   private texCommand(engine: TexEngine, main: string, req: CompileRequest): string[] {
@@ -316,7 +331,9 @@ export class TexCompiler {
     for (const ext of ['pdf', 'xdv', 'synctex.gz', 'log']) host.unlink(out(ext));
 
     // Predict collections + bundles from the sources before the first pass.
-    const texts = req.files.filter((f) => typeof f.data === 'string' && /\.(tex|sty|cls|ltx)$/i.test(f.path)).map((f) => f.data as string);
+    const texts = req.files
+      .filter((f) => /\.(tex|sty|cls|ltx)$/i.test(f.path))
+      .map((f) => (typeof f.data === 'string' ? f.data : decodeText(f.data).text));
     const scan = scanSources(texts);
     // Files provided by the project itself are not dependencies.
     const projectNames = new Set(req.files.map((f) => basename(f.path)));
@@ -351,16 +368,32 @@ export class TexCompiler {
     let fontRounds = 0;
     let bibtexLog: string | null = null;
     let bibtexFailed = false;
+    let keptBbl: string | null = null;
     let log = '';
     let lastExit = 0;
     const maxPasses = Math.max(1, Math.min(req.maxPasses, 8));
+
+    /**
+     * Run BibTeX. \bibliography{refs.bib} works on a desktop TeX Live, but bibtex8 appends
+     * ".bib" regardless, so it reads an .aux without the extension; TeX's own is put back.
+     */
+    const runBibtex = (): number => {
+      const original = host.readBytes(out('aux'))!.slice();
+      const { text, encoding } = decodeText(original);
+      const fixed = text.replace(/^\\bibdata\{([^}]*)\}/gm, (_, dbs: string) => `\\bibdata{${dbs.split(',').map((d) => d.trim().replace(/\.bib$/, '')).join(',')}}`);
+      if (fixed !== text) host.writeFile(out('aux'), encodeText(fixed, encoding));
+      const code = run(['bibtex8', '--8bit', '--huge', `${job}.aux`], 'BibTeX');
+      if (fixed !== text) host.writeFile(out('aux'), original);
+      bibtexLog = host.readText(out('blg'));
+      return code;
+    };
 
     // Files whose change between passes means another pass is needed (latexmk's rule).
     const trackedExts = ['aux', 'toc', 'lof', 'lot', 'out', 'nav', 'snm', 'loa', 'lol'];
     const tracked = () => trackedExts.map((e) => host.readText(out(e)) ?? '').join('\u0000');
 
     for (;;) {
-      const auxBefore = host.readText(out('aux'));
+      const auxBefore = host.readBytes(out('aux'))?.slice() ?? null; // bytes: it may not be UTF-8
       const trackedBefore = tracked();
       passes++;
       lastExit = run(texCmd, `${texCmd[0]} (pass ${passes})`);
@@ -395,19 +428,19 @@ export class TexCompiler {
 
       // 2. BibTeX
       const aux = host.readText(out('aux')) ?? '';
-      if (req.bibtex !== 'never' && (req.bibtex === 'always' || /\\bibdata\{/.test(aux))) {
+      const absent = this.missingDatabase(aux, req, cwd, out('bbl'));
+      if (absent && req.bibtex !== 'never') keptBbl = `${absent} is not in the project, so the bibliography comes from the project's ${job}.bbl.`;
+      if (!absent && req.bibtex !== 'never' && (req.bibtex === 'always' || /\\bibdata\{/.test(aux))) {
         const key = bibtexKey(aux, req);
         if (key !== this.lastBibtexKey || !host.exists(out('bbl'))) {
-          let code = run(['bibtex8', '--8bit', '--huge', `${job}.aux`], 'BibTeX');
-          bibtexLog = host.readText(out('blg'));
+          let code = runBibtex();
           // BibTeX style missing? Fetch it and run BibTeX again.
           const miss = findMissing(bibtexLog ?? '');
           if (miss.files.length) {
             const { mounted } = await this.resolve(miss.files, [], req.useShelf);
             if (mounted.length) {
               fetched.push(...mounted);
-              code = run(['bibtex8', '--8bit', '--huge', `${job}.aux`], 'BibTeX');
-              bibtexLog = host.readText(out('blg'));
+              code = runBibtex();
             }
           }
           // Remember the inputs only when BibTeX succeeded (exit 1 = warnings only). After a
@@ -453,6 +486,7 @@ export class TexCompiler {
       }
     }
 
+    if (keptBbl) notices.push(keptBbl);
     const pdf = host.readBytes(out('pdf'));
     const hasErrors = /^(! |.+:\d+: )/m.test(log) || lastExit !== 0 || bibtexFailed;
     const hasWarnings = /(LaTeX|Package|Class) [\w-]* ?Warning|Overfull|Underfull/.test(log);
@@ -479,19 +513,25 @@ export class TexCompiler {
   }
 }
 
+/** File names of the databases an .aux asks for, always with their extension. */
+function bibDatabases(aux: string): string[] {
+  const dbs = /\\bibdata\{([^}]*)\}/.exec(aux)?.[1].split(',') ?? [];
+  return dbs.map((d) => d.trim()).filter(Boolean).map((d) => (d.endsWith('.bib') ? d : `${d}.bib`));
+}
+
 /** Everything that influences BibTeX output. */
 function bibtexKey(aux: string, req: CompileRequest): string {
   const relevant = aux
     .split('\n')
     .filter((l) => /^\\(citation|bibdata|bibstyle)\{/.test(l))
     .join('\n');
-  const dbs = /\\bibdata\{([^}]*)\}/.exec(aux)?.[1].split(',') ?? [];
+  const dbs = bibDatabases(aux);
   const style = /\\bibstyle\{([^}]*)\}/.exec(aux)?.[1].trim();
   // The .bib databases and a project-local .bst both change BibTeX's output.
   const bibFingerprints = req.files
     .filter(
       (f) =>
-        (f.path.endsWith('.bib') && dbs.some((d) => f.path.endsWith(d.endsWith('.bib') ? d : `${d}.bib`))) ||
+        (f.path.endsWith('.bib') && dbs.some((d) => f.path.endsWith(d))) ||
         (style && f.path.endsWith(`${style}.bst`)),
     )
     .map((f) => `${f.path}:${fingerprint(f.data)}`)

@@ -402,6 +402,45 @@ showpage
     files: ELSEVIER_HARV.files,
     expect: { status: ['success', 'warnings'], noUnresolved: true, logIncludes: ['2024/04/04, 3.4'], logExcludes: ['not found', 'multiply defined', 'Citation'] },
   },
+  // arXiv-style source: the .bbl ships without its .bib and must survive.
+  'bbl-only': {
+    engine: 'pdftex',
+    files: {
+      'main.tex': String.raw`\documentclass{article}\begin{document}As shown \cite{knuth}.\bibliographystyle{plain}\bibliography{refs}\end{document}`,
+      'main.bbl': '\\begin{thebibliography}{1}\n\\bibitem{knuth} D. Knuth. The TeXbook. 1984.\n\\end{thebibliography}\n',
+    },
+    expect: { status: ['success'], noUnresolved: true, logExcludes: ['undefined', 'Empty `thebibliography'], stepsExclude: 'bibtex8' },
+    // Once the .bib is there, BibTeX takes over from the shipped .bbl.
+    then: {
+      label: 'with the .bib',
+      files: { 'refs.bib': '@book{knuth, author={Donald Knuth}, title={The TeXbook}, publisher={Addison-Wesley}, year={1984}}' },
+      expect: { status: ['success'], noUnresolved: true, logExcludes: ['undefined'], stepsInclude: 'bibtex8' },
+    },
+  },
+  // \bibliography{refs.bib}: desktop BibTeX accepts the extension, bibtex8 does not.
+  'bib-extension': {
+    engine: 'pdftex',
+    files: {
+      'main.tex': String.raw`\documentclass{article}\begin{document}As shown \cite{knuth}.\bibliographystyle{plain}\bibliography{refs.bib}\end{document}`,
+      'refs.bib': '@book{knuth, author={Donald Knuth}, title={The TeXbook}, publisher={Addison-Wesley}, year={1984}}',
+    },
+    expect: { status: ['success'], noUnresolved: true, logExcludes: ['undefined'], stepsInclude: 'bibtex8' },
+  },
+  // Latin-1 source passed as bytes; packages are still predicted from it.
+  latin1: {
+    engine: 'pdftex',
+    files: {},
+    binary: {
+      'main.tex': Buffer.from(String.raw`\documentclass{article}\usepackage[latin1]{inputenc}\usepackage[T1]{fontenc}\usepackage{booktabs}
+\begin{document}{\catcode'351=12 \typeout{CODE=\number\expandafter@\string é.}}\section{Université}Müller\end{document}`.replace('@', '`'), 'latin1').toString('base64'),
+    },
+    expect: { status: ['success'], noUnresolved: true, logExcludes: ['Error', 'Invalid UTF-8'], logIncludes: ['CODE=233.'] },
+  },
+  'blackboard-bold': {
+    engine: 'pdftex',
+    files: { 'main.tex': String.raw`\documentclass{article}\usepackage{dsfont}\usepackage{bbold}\begin{document}$\mathds{1}\mathds{R}$ $\mathbb{1}\mathbb{R}$\end{document}` },
+    expect: { status: ['success', 'warnings'], noUnresolved: true, fetchedIncludes: 'doublestroke', logExcludes: ['not found', 'Error'] },
+  },
   lualatex: {
     engine: 'luatex',
     files: {

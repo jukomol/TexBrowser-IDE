@@ -1,4 +1,5 @@
 /** Shared application types. */
+import type { LegacyEncoding } from './utils/encoding';
 import type { TexEngine } from './engine/protocol';
 
 export type FileKind = 'text' | 'binary';
@@ -10,6 +11,8 @@ export interface StoredFile {
   path: string;
   kind: FileKind;
   text?: string;
+  /** Set when the file is not UTF-8 (see utils/encoding). */
+  encoding?: LegacyEncoding;
   data?: Uint8Array;
   updatedAt: number;
 }
@@ -51,7 +54,7 @@ export interface Snapshot {
   createdAt: number;
   label: string;
   auto: boolean;
-  files: { path: string; kind: FileKind; text?: string; blob?: string }[];
+  files: { path: string; kind: FileKind; text?: string; encoding?: LegacyEncoding; blob?: string }[];
 }
 
 export type Severity = 'error' | 'warning' | 'info';

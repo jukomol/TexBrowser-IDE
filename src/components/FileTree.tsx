@@ -94,7 +94,7 @@ export function FileTree() {
       {
         label: 'Download',
         icon: <Download className="size-3.5" />,
-        onSelect: () => (f?.kind === 'text' ? downloadText(path, f.text ?? '') : f?.data && downloadBytes(basename(path), f.data)),
+        onSelect: () => (f?.kind === 'text' ? downloadText(path, f.text ?? '', f.encoding) : f?.data && downloadBytes(basename(path), f.data)),
       },
       'separator' as const,
       { label: 'Delete', icon: <Trash2 className="size-3.5" />, danger: true, onSelect: () => confirmDelete(path) },

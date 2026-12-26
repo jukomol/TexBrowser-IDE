@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConflictError, GitHubClient, gitBlobSha, parseRepoRef } from '../../src/storage/github';
+import { encodeText } from '../../src/utils/encoding';
 import { base64ToBytes, bytesToBase64 } from '../../src/utils/misc';
 import type { GitHubLink } from '../../src/types';
 
@@ -148,6 +149,18 @@ describe('GitHub sync', () => {
     expect(byPath['fig.png'].data).toEqual(new Uint8Array([0, 1, 2, 3]));
     expect(byPath['old.tex'].text).toBe('stale');
     expect(Object.keys(pulled.shas).sort()).toEqual(['fig.png', 'main.tex', 'old.tex']);
+  });
+
+  it('keeps Latin-1 files byte for byte when pulling and pushing back', async () => {
+    const bytes = Uint8Array.from([0x63, 0x61, 0x66, 0xe9]); // "café" in Latin-1
+    const pushed = await client.push(link, [{ path: 'main.tex', data: bytes }], 'x');
+    const file = (await client.pull(link)).files.find((f) => f.path === 'main.tex')!;
+    expect(file).toEqual({ path: 'main.tex', text: 'café', encoding: 'windows-1252' });
+    link.shas = pushed.shas;
+    const again = await client.push(link, [{ path: 'main.tex', data: encodeText(file.text!, file.encoding) }], 'y');
+    expect(again.changed).toEqual([]);
+    const { id } = await client.createGist('d', [{ path: 'main.tex', data: bytes }]);
+    expect((await client.getGist(id)).files).toEqual([{ path: 'main.tex', text: 'café', encoding: 'windows-1252' }]);
   });
 
   it('round-trips projects through gists (folders + binaries)', async () => {

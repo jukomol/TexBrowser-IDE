@@ -267,7 +267,7 @@ export function setEngine(engineName: TexEngine) {
 export function addFiles(files: ImportedFile[], opts: { open?: boolean } = {}) {
   if (!ws || !files.length) return [];
   const written: string[] = [];
-  for (const f of files) written.push(ws.writeFile(f.path, f.text ?? f.data ?? ''));
+  for (const f of files) written.push(ws.writeFile(f.path, f.text ?? f.data ?? '', f.encoding));
   for (const p of written) syncModel(p);
   toast({ kind: 'success', title: `Added ${written.length} file${written.length > 1 ? 's' : ''}`, message: written.slice(0, 4).join(', ') + (written.length > 4 ? '…' : '') });
   const first = written.find((p) => isTextPath(p));
@@ -348,7 +348,7 @@ export function promptRenameProject() {
 export async function duplicateProject(id: string) {
   const meta = await db.getProject(id);
   if (!meta) return;
-  const files = (await db.listFiles(id)).map((f) => ({ path: f.path, text: f.text, data: f.data }));
+  const files = (await db.listFiles(id)).map((f) => ({ path: f.path, text: f.text, encoding: f.encoding, data: f.data }));
   const copy = await Workspace.create(`${meta.name} (copy)`, meta.template ?? 'blank', files, { mainFile: meta.mainFile, engine: meta.engine });
   await refreshProjects();
   await openProject(copy.id);
@@ -681,7 +681,7 @@ export function downloadActive() {
   const path = getState().activePath;
   const f = path ? ws?.get(path) : undefined;
   if (!f) return;
-  if (f.kind === 'text') downloadText(f.path, f.text ?? '');
+  if (f.kind === 'text') downloadText(f.path, f.text ?? '', f.encoding);
   else if (f.data) downloadBytes(basename(f.path), f.data);
 }
 
