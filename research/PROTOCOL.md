@@ -1,7 +1,7 @@
 # Study protocol
 
 **Working title:** How faithfully does TeX in the browser reproduce desktop TeX Live? A corpus study
-**Status:** draft for the pilot. Written before any corpus document was compiled. Changes after the
+**Status:** pilot done, main study not started. Written before any corpus document was compiled. Changes after the
 first corpus run go in the "Deviations" section with a date and a reason; nothing above it is edited silently.
 
 ## Questions
@@ -86,4 +86,12 @@ With 30 papers the interval is about +/-17 points at worst, so the pilot support
 
 ## Deviations
 
-None yet.
+- **2026-12-26, sampling wording.** Drawing a number up to 25000 and dropping nonexistent ones samples papers uniformly
+  over the period, not months uniformly. The script is unchanged. Papers numbered above 25000 in the busiest months
+  cannot be drawn; the main study will raise the limit.
+- **2026-12-26, main file (found after the pilot ran).** Desktop reuses the main file TexBrowser guesses. A wrong guess
+  then fails on desktop too, so the paper is excluded instead of counting against TexBrowser. This hit one paper
+  (2310.15232, guessed `aassymbols.tex`), drawn after the 30th eligible one, so the pilot result is unaffected. In the
+  main study the desktop arm will choose the main file independently.
+- **2026-12-26, order of runs.** Six papers ran first to check the harness; all 52 used the same benchmark code. The rule
+  "first 30 eligible in draw order" was fixed after those six results were known but before the others were.

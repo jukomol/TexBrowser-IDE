@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Classify each run as defined in research/PROTOCOL.md and summarise.
 
-Usage: python3 research/bench/compare.py <out-dir>   (the --out of run.mjs)
+Usage: python3 research/bench/compare.py <out-dir> [<sample.json> <n>]
+<out-dir> is the --out of run.mjs. With a sample file, only the first n eligible papers
+in draw order count; later ones are marked "unused".
 Writes <out-dir>/outcomes.csv and prints a summary.
 """
 import collections, csv, json, math, pathlib, re, statistics, subprocess, sys, tempfile
@@ -86,6 +88,11 @@ def main():
     runs = json.loads((out / "runs.json").read_text())
     with ThreadPoolExecutor(4) as ex:
         rows = list(ex.map(lambda i: judge(out / i, runs[i]), sorted(runs)))
+    if len(sys.argv) > 3:
+        order = {s["id"]: s["draw"] for s in json.loads(pathlib.Path(sys.argv[2]).read_text())}
+        rows.sort(key=lambda r: order[r["id"]])
+        for r in [r for r in rows if r["outcome"] != "excluded"][int(sys.argv[3]):]:
+            r["outcome"], r["reason"] = "unused", f'beyond the first {sys.argv[3]} eligible ({r["outcome"]})'
     keys = list(dict.fromkeys(k for r in rows for k in r))
     with open(out / "outcomes.csv", "w", newline="") as f:
         w = csv.DictWriter(f, keys)
@@ -93,7 +100,7 @@ def main():
         w.writerows(rows)
     for r in rows:
         print(f'{r["id"]:<18}{r["outcome"]:<10}{r.get("pages_native", "")!s:>4}{r.get("pages_browser", "")!s:>4}  {r["reason"]}')
-    el = [r for r in rows if r["outcome"] != "excluded"]
+    el = [r for r in rows if r["outcome"] not in ("excluded", "unused")]
     n, c = len(el), collections.Counter(r["outcome"] for r in el)
     print(f"\neligible {n} of {len(rows)};", ", ".join(f"{k} {c[k]}" for k in ORDER))
     for label, k in ("clean-compile", sum(c[x] for x in ORDER[:3])), ("match", c["match"]):

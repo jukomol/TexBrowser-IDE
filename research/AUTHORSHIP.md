@@ -10,8 +10,9 @@ direction and acceptance of the implementation, and responsibility for all conte
 ## AI use
 
 - **Tool:** Claude Code (Anthropic). Versions are recorded in the `Co-Authored-By` lines of the git history.
-- **Software:** Claude Code wrote a substantial part of the code, tests and documentation under the author's direction.
-  As of 2026-12-26, 20 of 33 commits on `main` are authored by "Claude"; 13 are by the author (12 pull-request merges and 1 other commit).
+- **Software:** the author designed the system and directed its development by instructing Claude Code, which wrote
+  much of the code, tests and documentation, ran the tests and pushed the commits on the author's behalf. Commit
+  authorship in the git history therefore reflects who ran the commit, not who made the design decisions.
 - **Study:** Claude Code drafted the protocol and the benchmark scripts in `research/`.
 - **Review:** *[author to confirm: "I reviewed, edited and validated all AI-assisted output."]*
 
@@ -19,8 +20,9 @@ An AI system is not listed as an author.
 
 ## Evidence to collect for the design claim
 
-The git history shows who committed code, not who made the decisions. For each main decision, note what was chosen,
-what was rejected and why, with a dated source (prompts, notes, sketches):
+The author's instructions are in the Claude Code session that the development commits link to (`Claude-Session:` lines).
+Export that transcript and keep it with the project records. For each main decision, note the instruction that made
+it, what was rejected and why:
 
 - [ ] Real TeX in WebAssembly instead of a JavaScript re-implementation
 - [ ] On-demand package shelf and log-driven resolution
